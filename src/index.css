@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --color-charcoal: #141312;
+  --color-charcoal-elevated: #1E1C1A;
+  --color-charcoal-line: #2E2B27;
+  --color-sand: #D9B98A;
+  --color-sand-deep: #8F6B36;
+  --color-stone: #8C8A85;
+  --color-stone-dark: #52504C;
+  --color-teal: #2FA7A0;
+  --color-teal-deep: #1C7570;
+  --color-offwhite: #F4F0E8;
+  --color-offwhite-surface: #EAE3D5;
+
+  --font-display: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-charcoal);
+    color: var(--color-offwhite);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Prevent horizontal scrollbar from subtle off-canvas transitions */
+  body {
+    overflow-x: clip;
+  }
+
+  /* Ensure anchor jumps clear the 72px sticky header */
+  section[id] {
+    scroll-margin-top: 72px;
+  }
+
+  /* Accessible keyboard focus indicators */
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
+}
+
+/* Mineral tactile surface grain overlay */
+.mineral-grain {
+  position: relative;
+}
+
+.mineral-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  z-index: 1;
+}
+
+/* Editorial architectural hairline grid */
+.arch-grid-dark {
+  background-image: linear-gradient(to right, rgba(217, 185, 138, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(217, 185, 138, 0.05) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+
+.arch-grid-light {
+  background-image: linear-gradient(to right, rgba(20, 19, 18, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 19, 18, 0.05) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+
+/* Display typography utility */
+.font-display-tight {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 0.96;
+}
+
+/* Skip to main content link */
+.skip-link {
+  position: fixed;
+  top: -100%;
+  left: 1rem;
+  z-index: 100;
+  background: var(--color-sand);
+  color: var(--color-charcoal);
+  padding: 0.75rem 1.25rem;
+  font-weight: 700;
+  border-radius: 4px;
+  transition: top 0.2s ease;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Respect prefers-reduced-motion: disable smooth scroll & spatial motion without breaking color transitions */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .motion-safe-only {
+    animation: none !important;
+    transition-property: color, background-color, border-color, opacity !important;
+  }
+}
