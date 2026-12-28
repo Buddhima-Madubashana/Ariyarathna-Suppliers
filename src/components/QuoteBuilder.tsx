@@ -8,6 +8,7 @@ import {
   type QuoteFormData,
 } from '../data/siteContent';
 import { TipperTruckProgress } from './TipperTruckProgress';
+import { EditorialReveal } from './EditorialReveal';
 
 interface QuoteBuilderProps {
   selectedCategory: QuoteCategory;
@@ -164,32 +165,43 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({
     <section
       id="quote"
       aria-labelledby="quote-heading"
-      className="relative bg-[#141312] text-[#F4F0E8] mineral-grain arch-grid-dark py-20 sm:py-28 lg:py-32"
+      className="relative bg-[#141312] text-[#F4F0E8] mineral-grain py-28 sm:py-36 lg:py-44"
     >
       <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* Left column: Heading + Tipper Truck Progress */}
-          <div className="lg:col-span-5 space-y-8">
-            <div>
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#2FA7A0] mb-3">
-                {siteContent.quote.eyebrow}
-              </p>
-              <h2
-                id="quote-heading"
-                className="font-display-tight text-[clamp(2.4rem,5vw,4.2rem)] font-extrabold uppercase text-[#F4F0E8]"
-              >
-                {siteContent.quote.heading}
-              </h2>
-              <p className="mt-4 text-base leading-relaxed text-[#F4F0E8]/78">
-                {siteContent.quote.text}
-              </p>
-            </div>
+        {/* Editorial Statement Header */}
+        <div className="mb-14 sm:mb-20">
+          <EditorialReveal reducedMotion={reducedMotion} as="header" className="max-w-5xl">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#2FA7A0] mb-6 sm:mb-8">
+              {siteContent.quote.eyebrow}
+            </p>
+            <h2 id="quote-heading" className="editorial-statement text-[#F4F0E8]">
+              Get a{' '}
+              <span className="text-[#2FA7A0]">Fast</span>{' '}
+              Material Estimate.
+            </h2>
+          </EditorialReveal>
 
+          <EditorialReveal
+            as="p"
+            reducedMotion={reducedMotion}
+            delayMs={80}
+            className="mt-8 sm:mt-12 editorial-lead text-[#F4F0E8]/78 max-w-[44ch]"
+          >
+            {siteContent.quote.text}
+          </EditorialReveal>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start border-t border-[#2E2B27] pt-12 sm:pt-16">
+          {/* Left column: Tipper Truck Progress */}
+          <div className="lg:col-span-5 space-y-6">
             <TipperTruckProgress step={step} reducedMotion={reducedMotion} />
+            <p className="text-sm text-[#8C8A85] leading-relaxed">
+              Your quote request opens directly in WhatsApp with your materials, quantity, and site location formatted for a fast reply from Nawagamuwa.
+            </p>
           </div>
 
           {/* Right column: 3-Step Interactive Form */}
-          <div className="lg:col-span-7 rounded-[6px] border border-[#2E2B27] bg-[#1E1C1A] p-6 sm:p-8 lg:p-10">
+          <div className="lg:col-span-7 rounded-[4px] border border-[#2E2B27] bg-[#1E1C1A] p-6 sm:p-8 lg:p-10">
             {/* Step Indicator Tabs */}
             <ol
               aria-label="Quote builder steps"

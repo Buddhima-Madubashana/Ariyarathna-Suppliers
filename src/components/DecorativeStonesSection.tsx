@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
 import { siteContent, type QuoteCategory } from '../data/siteContent';
+import { EditorialReveal } from './EditorialReveal';
 
 interface DecorativeStonesSectionProps {
   onQuoteStones: (category: QuoteCategory) => void;
@@ -387,39 +388,46 @@ export const DecorativeStonesSection: React.FC<DecorativeStonesSectionProps> = (
     <section
       id="decorative-stones"
       aria-labelledby="decorative-stones-heading"
-      className="relative bg-[#EAE3D5] text-[#141312] py-20 sm:py-24 lg:py-28 border-t border-[#141312]/10"
+      className="relative bg-[#EAE3D5] text-[#141312] py-28 sm:py-36 lg:py-44 border-t border-[#141312]/12"
     >
       <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end mb-10">
-          <div className="lg:col-span-7">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#8F6B36] font-medium mb-3">
+        <div className="mb-14 sm:mb-16">
+          <EditorialReveal reducedMotion={reducedMotion} as="header" className="max-w-5xl">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#8F6B36] font-medium mb-6 sm:mb-8">
               {siteContent.decorativePlayground.eyebrow}
             </p>
-            <h2
-              id="decorative-stones-heading"
-              className="font-display-tight text-[clamp(2.2rem,4.5vw,4rem)] font-extrabold uppercase text-[#141312]"
-            >
-              {siteContent.decorativePlayground.heading}
+            <h2 id="decorative-stones-heading" className="editorial-statement text-[#141312]">
+              River Pebbles &amp;{' '}
+              <span className="text-[#8F6B36]">Garden</span>{' '}
+              Stones.
             </h2>
-            <p className="mt-4 text-base sm:text-lg text-[#464440] leading-relaxed max-w-2xl">
-              {siteContent.decorativePlayground.body}
-            </p>
-          </div>
+          </EditorialReveal>
 
-          <div className="lg:col-span-5 flex lg:justify-end">
-            <button
-              type="button"
-              onClick={() => onQuoteStones('Decorative Stones')}
-              className="inline-flex items-center gap-2 rounded-[4px] bg-[#141312] px-5 py-3.5 text-sm font-bold text-[#F4F0E8] hover:bg-[#2B2825] transition-colors cursor-pointer"
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <EditorialReveal
+              as="p"
+              reducedMotion={reducedMotion}
+              delayMs={80}
+              className="lg:col-span-8 editorial-lead text-[#3A3834] max-w-[44ch]"
             >
-              <span>{siteContent.decorativePlayground.ctaLabel}</span>
-              <ArrowRight className="w-4 h-4 text-[#D9B98A]" aria-hidden="true" />
-            </button>
+              {siteContent.decorativePlayground.body}
+            </EditorialReveal>
+
+            <div className="lg:col-span-4 flex lg:justify-end">
+              <button
+                type="button"
+                onClick={() => onQuoteStones('Decorative Stones')}
+                className="inline-flex items-center gap-2.5 rounded-[4px] bg-[#141312] px-6 py-4 text-sm font-bold uppercase tracking-[0.06em] text-[#F4F0E8] hover:bg-[#1C7570] transition-colors cursor-pointer"
+              >
+                <span>{siteContent.decorativePlayground.ctaLabel}</span>
+                <ArrowRight className="w-4 h-4 text-[#D9B98A]" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Scroll-Safe Interactive 2D Pebble Physics Tray */}
-        <div className="relative rounded-[6px] border border-[#141312]/18 bg-gradient-to-b from-[#DFD5C3] via-[#D8CCB6] to-[#CEBFA6] overflow-hidden shadow-inner">
+        <div className="relative rounded-[4px] border border-[#141312]/16 bg-gradient-to-b from-[#DFD5C3] via-[#D8CCB6] to-[#CEBFA6] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-[#141312]/12 bg-[#F4F0E8]/75">
             <div>
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#52504C] hidden sm:inline">

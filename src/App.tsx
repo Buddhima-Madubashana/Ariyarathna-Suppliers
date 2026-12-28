@@ -161,7 +161,7 @@ export function App() {
           reducedMotion={disablePinnedMotion}
         />
 
-        <VisitYard />
+        <VisitYard reducedMotion={disablePinnedMotion} />
       </main>
 
       <Footer />

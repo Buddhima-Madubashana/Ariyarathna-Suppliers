@@ -4,9 +4,9 @@ import { BrandLogo } from './BrandLogo';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-[#141312] text-[#F4F0E8] border-t border-[#2E2B27] pt-16 pb-24 sm:pb-14">
+    <footer className="bg-[#141312] text-[#F4F0E8] border-t border-[#2E2B27] pt-20 pb-24 sm:pb-16">
       <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-[#2E2B27]">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-14 border-b border-[#2E2B27]">
           {/* Brand & Address */}
           <div className="md:col-span-5 space-y-4">
             <BrandLogo />

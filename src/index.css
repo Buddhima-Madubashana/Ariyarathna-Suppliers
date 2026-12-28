@@ -32,8 +32,9 @@
   }
 
   /* Ensure anchor jumps clear the 72px sticky header */
-  section[id] {
-    scroll-margin-top: 72px;
+  section[id],
+  article[id] {
+    scroll-margin-top: 84px;
   }
 
   /* Accessible keyboard focus indicators */
@@ -54,30 +55,87 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.032;
+  opacity: 0.026;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   mix-blend-mode: overlay;
   z-index: 1;
 }
 
-/* Editorial architectural hairline grid */
+/* Subtle architectural hairlines (retained for utility) */
 .arch-grid-dark {
-  background-image: linear-gradient(to right, rgba(217, 185, 138, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(217, 185, 138, 0.05) 1px, transparent 1px);
-  background-size: 80px 80px;
+  background-image: linear-gradient(to right, rgba(217, 185, 138, 0.03) 1px, transparent 1px);
+  background-size: 160px 160px;
 }
 
 .arch-grid-light {
-  background-image: linear-gradient(to right, rgba(20, 19, 18, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(20, 19, 18, 0.05) 1px, transparent 1px);
-  background-size: 80px 80px;
+  background-image: linear-gradient(to right, rgba(20, 19, 18, 0.035) 1px, transparent 1px);
+  background-size: 160px 160px;
 }
 
-/* Display typography utility */
+/* Display typography utilities */
 .font-display-tight {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
-  line-height: 0.96;
+  line-height: 0.94;
+}
+
+/* Oversized editorial statement headings */
+.editorial-statement {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.022em;
+  line-height: 0.9;
+  font-size: clamp(3rem, 7.6vw, 6.4rem);
+  text-wrap: balance;
+}
+
+/* Large editorial lead paragraphs */
+.editorial-lead {
+  font-family: var(--font-sans);
+  font-size: clamp(1.22rem, 2.15vw, 1.85rem);
+  line-height: 1.5;
+  letter-spacing: -0.012em;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+
+/* Gentle scroll-driven editorial reveal (native CSS Scroll-Driven Animations with JS IntersectionObserver fallback) */
+@keyframes editorial-reveal-in {
+  from {
+    opacity: 0.14;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .editorial-reveal[data-reveal-mode="native"] {
+      animation: editorial-reveal-in linear both;
+      animation-timeline: view(block);
+      animation-range: entry 4% cover 28%;
+      will-change: opacity, transform;
+    }
+  }
+}
+
+/* Fallback transition for browsers without scroll-driven animations */
+.editorial-reveal[data-reveal-mode="observer"] {
+  opacity: 0.14;
+  transform: translate3d(0, 20px, 0);
+  transition:
+    opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.editorial-reveal[data-reveal-mode="observer"][data-revealed="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 /* Skip to main content link */
@@ -102,6 +160,13 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .editorial-reveal[data-reveal-mode] {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
   }
 
   .motion-safe-only {

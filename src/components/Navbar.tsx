@@ -42,12 +42,12 @@ export const Navbar: React.FC = () => {
         </a>
 
         {/* Desktop navigation */}
-        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-7">
+        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-8">
           {siteContent.nav.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="text-xs font-mono uppercase tracking-[0.14em] text-[#F4F0E8]/80 hover:text-[#D9B98A] transition-colors py-1"
+              className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#F4F0E8]/78 hover:text-[#D9B98A] transition-colors py-1"
             >
               {item.label}
             </a>

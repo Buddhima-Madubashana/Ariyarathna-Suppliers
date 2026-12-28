@@ -44,6 +44,7 @@ export interface ProductItem {
   image1200: string;
   imageAlt: string;
   accentLabel: string;
+  highlights: readonly string[];
 }
 
 export interface FilterLayer {
@@ -312,6 +313,12 @@ export const siteContent = {
         imageAlt:
           'Illustrative graded samples of silica sand and filter gravel arranged by grain size',
         accentLabel: 'NWSDB Approved Supplier',
+        highlights: [
+          'High-purity fine & coarse graded silica filter sand',
+          'Fine & coarse filter gravel with base support pebbles',
+          'Standard and custom sieve sizes screened to specification',
+          'Supplied for municipal water boards, industrial systems & residential purifiers',
+        ],
       },
       {
         id: 'product-aggregates',
@@ -325,6 +332,12 @@ export const siteContent = {
         imageAlt:
           'Illustrative close-up of coarse construction sand and crushed metal aggregates',
         accentLabel: 'Bulk Tipper Loads',
+        highlights: [
+          'Clean washed river sand',
+          'Coarse plastering & concreting sand',
+          'Crushed metal aggregates for structural work',
+          'Bulk tipper loads delivered for residential builds & civil works',
+        ],
       },
       {
         id: 'product-decorative',
@@ -338,6 +351,12 @@ export const siteContent = {
         imageAlt:
           'Illustrative collection of smooth natural river pebbles in earth and charcoal tones',
         accentLabel: 'Pathways & Landscapes',
+        highlights: [
+          'Smooth natural river pebbles',
+          'Polished stones & landscaping boulders',
+          'Garden stones in varied sizes',
+          'Curated for pathways, water features, courtyard gardens & interior planters',
+        ],
       },
       {
         id: 'product-civil',
@@ -351,6 +370,12 @@ export const siteContent = {
         imageAlt:
           'Illustrative commercial concrete and steel structure under active civil construction',
         accentLabel: 'CIDA Registered Contractor',
+        highlights: [
+          'CIDA registered building & civil infrastructure contracting',
+          'Backed by our in-house material supply chain',
+          'Custom-graded bulk material orders for project sites',
+          'Dependable islandwide delivery from Nawagamuwa',
+        ],
       },
     ] as ProductItem[],
   },

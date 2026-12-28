@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Droplets, Info } from 'lucide-react';
+import { ArrowRight, Droplets } from 'lucide-react';
 import { siteContent, type QuoteCategory } from '../data/siteContent';
+import { EditorialReveal } from './EditorialReveal';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -68,39 +69,45 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
       id="filter-media"
       ref={sectionRef}
       aria-labelledby="filter-media-heading"
-      className="relative bg-[#141312] text-[#F4F0E8] mineral-grain arch-grid-dark py-20 sm:py-28 lg:py-32"
+      className="relative bg-[#141312] text-[#F4F0E8] mineral-grain py-28 sm:py-36 lg:py-44"
     >
       <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 lg:mb-16">
-          <div className="max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#2FA7A0] mb-3">
+        {/* Editorial Statement Header */}
+        <div className="mb-16 sm:mb-20 lg:mb-24">
+          <EditorialReveal reducedMotion={reducedMotion} as="header" className="max-w-5xl">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#2FA7A0] mb-6 sm:mb-8">
               {siteContent.filterMedia.eyebrow}
             </p>
-            <h2
-              id="filter-media-heading"
-              className="font-display-tight text-[clamp(2.4rem,5vw,4.4rem)] font-extrabold uppercase text-[#F4F0E8]"
-            >
-              {siteContent.filterMedia.heading}
+            <h2 id="filter-media-heading" className="editorial-statement text-[#F4F0E8]">
+              Engineered Layers for{' '}
+              <span className="text-[#2FA7A0]">Clearer</span>{' '}
+              Water.
             </h2>
-            <p className="mt-4 text-base sm:text-lg text-[#F4F0E8]/75 leading-relaxed">
-              {siteContent.filterMedia.subtitle}
-            </p>
-          </div>
+          </EditorialReveal>
 
-          <div className="inline-flex items-center gap-2 self-start lg:self-end rounded-[3px] border border-[#D9B98A]/35 bg-[#1E1C1A] px-3.5 py-2">
-            <Info className="w-4 h-4 text-[#D9B98A] shrink-0" aria-hidden="true" />
-            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#D9B98A]">
-              {siteContent.filterMedia.diagramLabel}
-            </span>
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+            <EditorialReveal
+              as="p"
+              reducedMotion={reducedMotion}
+              delayMs={80}
+              className="lg:col-span-8 editorial-lead text-[#F4F0E8]/80 max-w-[44ch]"
+            >
+              {siteContent.filterMedia.subtitle}
+            </EditorialReveal>
+
+            <div className="lg:col-span-4 flex lg:justify-end">
+              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#D9B98A] border-b border-[#D9B98A]/35 pb-1">
+                {siteContent.filterMedia.diagramLabel}
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Interactive Cross-Section Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start border-t border-[#2E2B27] pt-12 sm:pt-16">
           {/* Left: Scroll-Driven Cutaway Chamber */}
-          <div className="lg:col-span-7 rounded-[6px] border border-[#2E2B27] bg-[#1A1816] p-5 sm:p-7 flex flex-col justify-between">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#2E2B27]">
+          <div className="lg:col-span-7 flex flex-col justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-[#2E2B27]">
               <div className="flex items-center gap-2.5">
                 <span
                   className="w-2.5 h-2.5 rounded-full transition-colors duration-300"
@@ -113,16 +120,15 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                   {clarityLabel}
                 </span>
               </div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#D9B98A]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8C8A85]">
                 {siteContent.filterMedia.diagramLabel}
               </span>
             </div>
 
             {/* Interactive layered filter vessel */}
-            <div className="relative mx-auto w-full max-w-[560px]">
+            <div className="relative mx-auto w-full max-w-[600px]">
               {/* Top drip intake chamber */}
-              <div className="relative h-16 rounded-t-[6px] border-x-2 border-t-2 border-[#8C8A85]/45 bg-[#141312] overflow-hidden flex items-center justify-center">
-                {/* Turbid water body */}
+              <div className="relative h-16 rounded-t-[4px] border-x border-t border-[#8C8A85]/45 bg-[#1A1816] overflow-hidden flex items-center justify-center">
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 bottom-0 transition-all duration-150"
@@ -132,7 +138,6 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                       'linear-gradient(180deg, rgba(168,128,68,0.62) 0%, rgba(138,101,50,0.78) 100%)',
                   }}
                 />
-                {/* Scroll-driven falling turbid droplets */}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 240 64"
@@ -162,7 +167,7 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
               <div
                 role="listbox"
                 aria-label="Water filtration bed layers"
-                className="relative border-x-2 border-[#8C8A85]/45 divide-y divide-[#141312]/65"
+                className="relative border-x border-[#8C8A85]/45 divide-y divide-[#141312]/65"
               >
                 {layers.map((layer, idx) => {
                   const isSelected = layer.id === selectedLayer.id;
@@ -190,7 +195,6 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                             ? '19px 15px'
                             : '26px 20px';
 
-                  // Color clarifies progressively from cloudy amber -> mineral -> clear teal
                   const waterTint =
                     idx === 0
                       ? 'rgba(154, 114, 58, 0.44)'
@@ -222,7 +226,6 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                         backgroundSize: grainSize,
                       }}
                     >
-                      {/* Scroll-driven percolation veil descending across the layer */}
                       <span
                         aria-hidden="true"
                         className="absolute inset-x-0 top-0 pointer-events-none transition-[height] duration-150"
@@ -232,7 +235,6 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                         }}
                       />
 
-                      {/* Central clarifying water stream channel */}
                       <span
                         aria-hidden="true"
                         className="absolute top-0 left-1/2 -translate-x-1/2 w-14 sm:w-20 pointer-events-none transition-[height,opacity] duration-150"
@@ -250,7 +252,7 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                         <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-[2px] bg-[#141312]/85 text-[#F4F0E8]">
                           0{layer.order}
                         </span>
-                        <span className="font-display-tight text-xl sm:text-2xl font-bold uppercase tracking-wide text-[#141312] bg-[#F4F0E8]/90 px-2.5 py-0.5 rounded-[2px]">
+                        <span className="font-display-tight text-xl sm:text-2xl font-bold uppercase tracking-wide text-[#141312] bg-[#F4F0E8]/92 px-2.5 py-0.5 rounded-[2px]">
                           {layer.name}
                         </span>
                       </span>
@@ -264,7 +266,7 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
               </div>
 
               {/* Clarified outlet chamber */}
-              <div className="relative h-16 rounded-b-[6px] border-x-2 border-b-2 border-[#2FA7A0]/65 bg-[#141312] overflow-hidden flex items-center justify-center gap-2">
+              <div className="relative h-16 rounded-b-[4px] border-x border-b border-[#2FA7A0]/65 bg-[#1A1816] overflow-hidden flex items-center justify-center gap-2">
                 <div
                   aria-hidden="true"
                   className="absolute inset-x-0 bottom-0 transition-all duration-200"
@@ -274,7 +276,6 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                       'linear-gradient(180deg, rgba(47,167,160,0.45) 0%, rgba(47,167,160,0.82) 100%)',
                   }}
                 />
-                {/* Clear outflow streams */}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 240 64"
@@ -307,12 +308,12 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
             </div>
 
             {/* Scroll clarity meter */}
-            <div className="mt-5 space-y-2">
+            <div className="mt-6 space-y-2 max-w-[600px] mx-auto w-full">
               <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8A85]">
                 <span>Turbid Intake</span>
                 <span className="text-[#2FA7A0]">Clear Water</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-[#2E2B27] overflow-hidden">
+              <div className="h-[3px] w-full bg-[#2E2B27] overflow-hidden">
                 <div
                   className="h-full transition-[width] duration-150"
                   style={{
@@ -327,8 +328,8 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
             </div>
           </div>
 
-          {/* Right: Active Layer Detail Panel */}
-          <div className="lg:col-span-5 rounded-[6px] border border-[#2E2B27] bg-[#1E1C1A] p-6 sm:p-8 flex flex-col justify-between">
+          {/* Right: Editorial Active Layer Detail Column */}
+          <div className="lg:col-span-5 flex flex-col justify-between lg:pt-1">
             <div>
               <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#2E2B27]">
                 <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#2FA7A0]">
@@ -339,24 +340,24 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                 </span>
               </div>
 
-              <h3 className="mt-6 font-display-tight text-3xl sm:text-4xl font-extrabold uppercase text-[#F4F0E8]">
+              <h3 className="mt-8 font-display-tight text-4xl sm:text-5xl font-extrabold uppercase text-[#F4F0E8]">
                 {selectedLayer.name}
               </h3>
 
-              <p className="mt-2 font-mono text-xs uppercase tracking-[0.14em] text-[#D9B98A]">
+              <p className="mt-3 font-mono text-xs uppercase tracking-[0.16em] text-[#D9B98A]">
                 {selectedLayer.role}
               </p>
 
-              <p className="mt-5 text-base leading-relaxed text-[#F4F0E8]/82">
+              <p className="mt-6 text-lg sm:text-xl leading-relaxed text-[#F4F0E8]/82">
                 {selectedLayer.useCase}
               </p>
 
-              {/* Quick layer selector pills for keyboard & mobile ease */}
-              <div className="mt-8 pt-6 border-t border-[#2E2B27]">
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8C8A85] mb-3">
+              {/* Minimal ruled layer list */}
+              <div className="mt-10 pt-6 border-t border-[#2E2B27]">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8C8A85] mb-3">
                   Select a filter layer
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="divide-y divide-[#2E2B27] border-y border-[#2E2B27]">
                   {layers.map((layer) => {
                     const active = layer.id === selectedLayer.id;
                     return (
@@ -364,13 +365,23 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
                         key={layer.id}
                         type="button"
                         onClick={() => setSelectedId(layer.id)}
-                        className={`px-3 py-1.5 rounded-[3px] font-mono text-xs transition-colors border cursor-pointer ${
+                        className={`w-full py-3 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#2FA7A0] text-[#141312] border-[#2FA7A0] font-semibold'
-                            : 'bg-[#141312] text-[#F4F0E8]/75 border-[#2E2B27] hover:border-[#D9B98A]/60'
+                            ? 'text-[#2FA7A0]'
+                            : 'text-[#F4F0E8]/70 hover:text-[#F4F0E8]'
                         }`}
                       >
-                        0{layer.order} · {layer.name.split(' ')[0]}
+                        <span className="inline-flex items-baseline gap-3">
+                          <span className="font-mono text-xs text-[#8C8A85]">
+                            0{layer.order}
+                          </span>
+                          <span className="text-sm sm:text-base font-medium">
+                            {layer.name}
+                          </span>
+                        </span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em]">
+                          {active ? 'Active' : ''}
+                        </span>
                       </button>
                     );
                   })}
@@ -378,16 +389,16 @@ export const FilterMediaShowcase: React.FC<FilterMediaShowcaseProps> = ({
               </div>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-[#2E2B27]">
+            <div className="mt-10 pt-6">
               <button
                 type="button"
                 onClick={() => onQuoteFilterMedia('Filter Media')}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-[4px] bg-[#D9B98A] px-5 py-3.5 text-sm font-bold text-[#141312] hover:bg-[#e5c99f] transition-colors cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-[4px] bg-[#D9B98A] px-7 py-4 text-sm font-bold uppercase tracking-[0.06em] text-[#141312] hover:bg-[#e5c99f] transition-colors cursor-pointer"
               >
                 <span>{siteContent.filterMedia.ctaLabel}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
-              <p className="mt-3 text-xs text-[#8C8A85]">
+              <p className="mt-4 text-sm text-[#8C8A85] leading-relaxed max-w-md">
                 Available in standard and custom sieve sizes for municipal water boards, industrial plants, and residential purifiers.
               </p>
             </div>

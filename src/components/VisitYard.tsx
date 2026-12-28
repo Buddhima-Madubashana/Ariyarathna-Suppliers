@@ -1,8 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Clock, Mail, MapPin, Navigation, Phone, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { siteContent } from '../data/siteContent';
+import { EditorialReveal } from './EditorialReveal';
 
-export const VisitYard: React.FC = () => {
+interface VisitYardProps {
+  reducedMotion?: boolean;
+}
+
+export const VisitYard: React.FC<VisitYardProps> = ({ reducedMotion = false }) => {
   const [mapReady, setMapReady] = useState(false);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -24,115 +29,151 @@ export const VisitYard: React.FC = () => {
     return () => observer.disconnect();
   }, [mapReady]);
 
+  const primaryPhone = siteContent.contact.phones[0];
+  const secondaryPhone = siteContent.contact.phones[1];
+
   return (
     <section
       id="visit"
       aria-labelledby="visit-heading"
-      className="relative bg-[#F4F0E8] text-[#141312] mineral-grain py-20 sm:py-28 lg:py-32"
+      className="relative bg-[#F4F0E8] text-[#141312] mineral-grain py-28 sm:py-36 lg:py-44"
     >
       <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-          {/* Left: Yard Details */}
-          <div className="lg:col-span-5 flex flex-col justify-between gap-8">
-            <div>
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#8F6B36] font-medium mb-3">
-                {siteContent.contact.eyebrow}
-              </p>
-              <h2
-                id="visit-heading"
-                className="font-display-tight text-[clamp(2.4rem,5vw,4.2rem)] font-extrabold uppercase text-[#141312]"
-              >
-                {siteContent.contact.heading}
-              </h2>
+        {/* Confident, Plain Closing Call to Action */}
+        <div className="max-w-5xl pb-20 sm:pb-28">
+          <EditorialReveal reducedMotion={reducedMotion} as="header">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#8F6B36] font-medium mb-6 sm:mb-8">
+              {siteContent.contact.eyebrow}
+            </p>
+            <h2 id="visit-heading" className="editorial-statement text-[#141312]">
+              Ready to{' '}
+              <span className="text-[#1C7570]">Supply</span>{' '}
+              Your Site?
+            </h2>
+          </EditorialReveal>
 
-              <dl className="mt-8 space-y-6">
+          <EditorialReveal
+            as="p"
+            reducedMotion={reducedMotion}
+            delayMs={80}
+            className="mt-8 sm:mt-12 editorial-lead text-[#3A3834] max-w-[42ch]"
+          >
+            Message us on WhatsApp or call our Nawagamuwa yard directly for graded sand, aggregates, filter media, and decorative stones delivered across Sri Lanka.
+          </EditorialReveal>
+
+          {/* Direct WhatsApp & Phone Actions */}
+          <EditorialReveal
+            reducedMotion={reducedMotion}
+            delayMs={140}
+            className="mt-10 sm:mt-12 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-4"
+          >
+            <a
+              href={siteContent.company.whatsappPrimaryUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-3 rounded-[4px] bg-[#141312] px-7 py-4 sm:py-5 text-sm sm:text-base font-bold uppercase tracking-[0.06em] text-[#F4F0E8] hover:bg-[#1C7570] transition-colors"
+            >
+              <MessageCircle className="w-5 h-5 text-[#2FA7A0] shrink-0" aria-hidden="true" />
+              <span>WhatsApp {primaryPhone.display}</span>
+            </a>
+
+            <a
+              href={primaryPhone.telHref}
+              className="inline-flex items-center justify-center gap-2.5 rounded-[4px] border border-[#141312]/28 bg-transparent px-6 py-4 sm:py-5 text-sm sm:text-base font-bold text-[#141312] hover:border-[#141312] hover:bg-[#EAE3D5]/70 transition-colors"
+            >
+              <Phone className="w-4 h-4 text-[#1C7570] shrink-0" aria-hidden="true" />
+              <span>Call {primaryPhone.display}</span>
+            </a>
+
+            {secondaryPhone && (
+              <a
+                href={secondaryPhone.telHref}
+                className="inline-flex items-center justify-center gap-2.5 rounded-[4px] border border-[#141312]/22 bg-transparent px-6 py-4 sm:py-5 text-sm sm:text-base font-semibold text-[#3A3834] hover:border-[#141312] hover:text-[#141312] transition-colors"
+              >
+                <Phone className="w-4 h-4 text-[#8F6B36] shrink-0" aria-hidden="true" />
+                <span>Call {secondaryPhone.display}</span>
+              </a>
+            )}
+          </EditorialReveal>
+        </div>
+
+        {/* Ruled Yard Details + Lazy-Loaded Map */}
+        <div className="border-t border-[#141312]/16 pt-16 sm:pt-20 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-stretch">
+          {/* Left: Clean Ruled Typographic Contact List */}
+          <div className="lg:col-span-5 flex flex-col justify-between gap-10">
+            <div>
+              <h3 className="font-display-tight text-3xl sm:text-4xl font-extrabold uppercase text-[#141312] mb-8">
+                {siteContent.contact.heading}
+              </h3>
+
+              <dl className="border-y border-[#141312]/16 divide-y divide-[#141312]/14">
                 {/* Address */}
-                <div className="flex items-start gap-4 pb-5 border-b border-[#141312]/12">
-                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-[4px] bg-[#EAE3D5] text-[#1C7570] shrink-0">
-                    <MapPin className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8F6B36]">
-                      Yard Address
-                    </dt>
-                    <dd className="mt-1 text-base font-medium text-[#141312]">
-                      {siteContent.contact.address}
-                    </dd>
-                  </div>
+                <div className="py-5">
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8F6B36]">
+                    Yard Address
+                  </dt>
+                  <dd className="mt-2 text-base sm:text-lg font-medium text-[#141312] leading-snug">
+                    {siteContent.contact.address}
+                  </dd>
                 </div>
 
                 {/* Phones & WhatsApp */}
-                <div className="flex items-start gap-4 pb-5 border-b border-[#141312]/12">
-                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-[4px] bg-[#EAE3D5] text-[#1C7570] shrink-0">
-                    <Phone className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                  <div className="w-full">
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8F6B36]">
-                      Phone &amp; WhatsApp
-                    </dt>
-                    <dd className="mt-2 space-y-2.5">
-                      {siteContent.contact.phones.map((phone) => (
-                        <div
-                          key={phone.e164}
-                          className="flex flex-wrap items-center justify-between gap-2"
+                <div className="py-5">
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8F6B36]">
+                    Phone &amp; WhatsApp
+                  </dt>
+                  <dd className="mt-2.5 space-y-3">
+                    {siteContent.contact.phones.map((phone) => (
+                      <div
+                        key={phone.e164}
+                        className="flex flex-wrap items-baseline justify-between gap-2"
+                      >
+                        <a
+                          href={phone.telHref}
+                          className="font-display-tight text-2xl sm:text-3xl font-bold text-[#141312] hover:text-[#1C7570] transition-colors"
                         >
-                          <a
-                            href={phone.telHref}
-                            className="font-display-tight text-2xl font-bold text-[#141312] hover:text-[#1C7570] transition-colors"
-                          >
-                            {phone.display}{' '}
-                            <span className="font-mono text-xs font-normal text-[#52504C]">
-                              ({phone.e164})
-                            </span>
-                          </a>
-                          <a
-                            href={phone.waHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C7570] hover:underline"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>WhatsApp</span>
-                          </a>
-                        </div>
-                      ))}
-                    </dd>
-                  </div>
+                          {phone.display}{' '}
+                          <span className="font-mono text-xs font-normal text-[#52504C]">
+                            ({phone.e164})
+                          </span>
+                        </a>
+                        <a
+                          href={phone.waHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[#1C7570] hover:underline"
+                        >
+                          <span>WhatsApp</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </a>
+                      </div>
+                    ))}
+                  </dd>
                 </div>
 
                 {/* Email */}
-                <div className="flex items-start gap-4 pb-5 border-b border-[#141312]/12">
-                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-[4px] bg-[#EAE3D5] text-[#1C7570] shrink-0">
-                    <Mail className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8F6B36]">
-                      Email
-                    </dt>
-                    <dd className="mt-1">
-                      <a
-                        href={`mailto:${siteContent.contact.email}`}
-                        className="text-base font-medium text-[#141312] hover:text-[#1C7570] transition-colors break-all"
-                      >
-                        {siteContent.contact.email}
-                      </a>
-                    </dd>
-                  </div>
+                <div className="py-5">
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8F6B36]">
+                    Email
+                  </dt>
+                  <dd className="mt-2">
+                    <a
+                      href={`mailto:${siteContent.contact.email}`}
+                      className="text-base sm:text-lg font-medium text-[#141312] hover:text-[#1C7570] transition-colors break-all"
+                    >
+                      {siteContent.contact.email}
+                    </a>
+                  </dd>
                 </div>
 
                 {/* Hours */}
-                <div className="flex items-start gap-4">
-                  <span className="inline-flex items-center justify-center w-10 h-10 rounded-[4px] bg-[#EAE3D5] text-[#1C7570] shrink-0">
-                    <Clock className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8F6B36]">
-                      Operating Hours
-                    </dt>
-                    <dd className="mt-1 text-base font-medium text-[#141312]">
-                      {siteContent.contact.hours}
-                    </dd>
-                  </div>
+                <div className="py-5">
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8F6B36]">
+                    Operating Hours
+                  </dt>
+                  <dd className="mt-2 text-base sm:text-lg font-medium text-[#141312]">
+                    {siteContent.contact.hours}
+                  </dd>
                 </div>
               </dl>
             </div>
@@ -142,10 +183,13 @@ export const VisitYard: React.FC = () => {
                 href={siteContent.contact.directionsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2.5 w-full sm:w-auto rounded-[4px] bg-[#141312] px-6 py-4 text-sm sm:text-base font-bold text-[#F4F0E8] hover:bg-[#2B2825] transition-colors"
+                className="group inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-[#141312] border-b border-[#141312]/40 pb-1.5 hover:text-[#1C7570] hover:border-[#1C7570] transition-colors"
               >
-                <Navigation className="w-4 h-4 text-[#D9B98A]" aria-hidden="true" />
-                <span>Get directions</span>
+                <span>Get directions to Nawagamuwa yard</span>
+                <ArrowUpRight
+                  className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                />
               </a>
             </div>
           </div>
@@ -153,7 +197,7 @@ export const VisitYard: React.FC = () => {
           {/* Right: Lazy-Loaded Embedded Google Map */}
           <div
             ref={mapContainerRef}
-            className="lg:col-span-7 min-h-[360px] sm:min-h-[440px] rounded-[6px] overflow-hidden border border-[#141312]/16 bg-[#EAE3D5] flex flex-col"
+            className="lg:col-span-7 min-h-[360px] sm:min-h-[460px] rounded-[4px] overflow-hidden border border-[#141312]/16 bg-[#EAE3D5] flex flex-col"
           >
             <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[#141312] text-[#F4F0E8]">
               <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-[#D9B98A] truncate">
