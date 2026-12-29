@@ -1,37 +1,34 @@
 @import "tailwindcss";
 
 @theme {
-  /* Core brand palette anchored to the official AS EST. 1994 cobalt mark */
-  --color-obsidian: #0b0f17;
-  --color-obsidian-surface: #111827;
-  --color-obsidian-line: #1f2937;
-  --color-paper: #f6f7f9;
-  --color-paper-surface: #eceff4;
-  --color-paper-line: #d5dce6;
+  /* Architectural Material Supply Palette — Warm Limestone, Basalt & River Green */
+  --color-limestone: #F8F7F4;
+  --color-stone-surface: #EFECE6;
+  --color-basalt: #1A1918;
+  --color-slate-muted: #57534E;
+  --color-river-green: #1E3F32;
+  --color-river-green-hover: #163026;
+  --color-terracotta: #B45309;
+  --color-divider: #DCD7CD;
+  --color-crimson: #991B1B;
 
-  --color-brand: #1d4ed8;
-  --color-brand-hover: #1e40af;
-  --color-brand-light: #60a5fa;
-  --color-brand-soft: #93c5fd;
+  /* Structural Corner Radius */
+  --radius-structural: 6px;
 
-  --color-sand: #d4b483;
-  --color-sand-deep: #7a5621;
-
-  --color-ink: #0f172a;
-  --color-ink-muted: #475569;
-  --color-muted-dark: #9ca3af;
-
-  /* Strictly 2 font families across the entire website */
-  --font-display: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Typography Families */
+  --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
   html {
-    background-color: var(--color-obsidian);
-    color: #f4f6fa;
+    background-color: var(--color-limestone);
+    color: var(--color-basalt);
     font-family: var(--font-sans);
+    line-height: 1.6;
     text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -40,114 +37,77 @@
     }
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
   body {
+    background-color: var(--color-limestone);
+    color: var(--color-basalt);
+    font-family: var(--font-sans);
+    line-height: 1.6;
     overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+    color: var(--color-basalt);
   }
 
   section[id],
   article[id] {
-    scroll-margin-top: 84px;
+    scroll-margin-top: 96px;
+  }
+
+  #top {
+    scroll-margin-top: 0;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand-light);
-    outline-offset: 3px;
-    border-radius: 3px;
+    outline: 2px solid var(--color-river-green);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 }
 
-/* Consistent typography utilities */
-.font-display-tight {
-  font-family: var(--font-display);
-  letter-spacing: -0.02em;
-  line-height: 0.92;
-}
-
-.section-heading {
-  font-family: var(--font-display);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  line-height: 0.9;
-  font-size: clamp(2.65rem, 5.6vw, 5.1rem);
-  text-wrap: balance;
-}
-
-.section-eyebrow {
+/* Skip navigation link */
+.skip-link {
+  position: fixed;
+  top: -100%;
+  left: 1rem;
+  z-index: 100;
+  background-color: var(--color-river-green);
+  color: var(--color-limestone);
+  border: 1px solid var(--color-river-green-hover);
+  padding: 0.75rem 1.25rem;
   font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 6px;
+  transition: top 0.16s ease;
 }
 
-.section-lead {
-  font-family: var(--font-sans);
-  font-size: clamp(1rem, 1.4vw, 1.18rem);
-  line-height: 1.62;
-  font-weight: 400;
-  text-wrap: pretty;
+.skip-link:focus {
+  top: 1rem;
 }
 
-/* Architectural subtle drafting grid (clean geometric texture, zero noise slop) */
-.blueprint-grid-dark {
-  background-image:
-    linear-gradient(to right, rgba(96, 165, 250, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(96, 165, 250, 0.05) 1px, transparent 1px);
-  background-size: 72px 72px;
-}
-
-.blueprint-grid-light {
-  background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
-  background-size: 72px 72px;
-}
-
-/* Accessible form validation states revealed only after interaction */
-.quote-input {
-  width: 100%;
-  border-radius: 4px;
-  border: 1px solid #2a3444;
-  background-color: #0b0f17;
-  padding: 0.85rem 0.95rem;
-  font-size: 1rem;
-  color: #f4f6fa;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.quote-input::placeholder {
-  color: #8b95a5;
-}
-
-.quote-input:focus {
-  outline: none;
-  border-color: var(--color-brand-light);
-}
-
-.quote-input:is(:user-invalid, .user-invalid-fallback) {
-  border-color: #f87171;
-  background-color: rgba(248, 113, 113, 0.08);
-}
-
-.quote-input:is(:user-valid, .user-valid-fallback) {
-  border-color: rgba(96, 165, 250, 0.85);
-}
-
-.field-error {
-  display: none;
-  margin-top: 0.4rem;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: #fca5a5;
-}
-
-.quote-input:is(:user-invalid, .user-invalid-fallback) + .field-error {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.375rem;
-}
-
+/* Screen-reader only utility */
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
@@ -160,306 +120,81 @@
   white-space: nowrap !important;
 }
 
-.skip-link {
-  position: fixed;
-  top: -100%;
-  left: 1rem;
-  z-index: 100;
-  background: var(--color-brand);
-  color: #ffffff;
-  padding: 0.75rem 1.25rem;
-  font-weight: 700;
-  border-radius: 4px;
-  transition: top 0.2s ease;
+/* Post-interaction accessible form validation controls */
+.field-control {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 6px;
+  border: 1px solid var(--color-divider);
+  background-color: var(--color-limestone);
+  padding: 0.7rem 0.9rem;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-basalt);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.skip-link:focus {
-  top: 1rem;
+.field-control::placeholder {
+  color: #78716C;
 }
 
-/* ==========================================================================
-   High-Craft GPU Motion Graphics Engine
-   Only animates transform, opacity, clip-path, and SVG stroke-dashoffset.
-   Full static fallback under prefers-reduced-motion: reduce.
-   ========================================================================== */
+.field-control:focus {
+  outline: none;
+  border-color: var(--color-river-green);
+  box-shadow: 0 0 0 1px var(--color-river-green);
+}
 
-/* Masked baseline title reveal (documentary credit style) */
-.line-mask {
+.field-control:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--color-crimson);
+  background-color: #FDF2F2;
+}
+
+.field-control:is(:user-invalid, .user-invalid-fallback):focus {
+  border-color: var(--color-crimson);
+  box-shadow: 0 0 0 1px var(--color-crimson);
+}
+
+.field-control:is(:user-valid, .user-valid-fallback) {
+  border-color: var(--color-river-green);
+}
+
+.field-error {
+  display: none;
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-crimson);
+}
+
+.field-control:is(:user-invalid, .user-invalid-fallback) + .field-error,
+.field-control[aria-invalid="true"] + .field-error {
   display: block;
-  overflow: hidden;
-  padding-bottom: 0.04em;
 }
 
-.line-mask > span {
-  display: block;
-}
-
-@keyframes mask-rise {
-  from {
-    transform: translate3d(0, 108%, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes hero-fade-up {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 20px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes scroll-progress-scale {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-@keyframes stage-wipe-in {
-  from {
-    clip-path: inset(0 0 0 100%);
-    transform: scale(1.06);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-    transform: scale(1);
-  }
-}
-
-@keyframes panel-swap {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes drawer-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes float-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.92);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes check-pop {
-  from {
-    transform: scale(0.45);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
-@keyframes marquee-scroll {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-/* Water percolation stream keyframes (pure GPU translate3d, zero JS rAF!) */
-@keyframes droplet-fall {
-  0% {
-    transform: translate3d(0, -12px, 0) scale(0.8);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.92;
-  }
-  50% {
-    opacity: 0.95;
-  }
-  88% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate3d(0, 395px, 0) scale(1);
-    opacity: 0;
-  }
-}
-
-/* Subtle horizontal radar sheen across hero blueprint frame */
-@keyframes scroll-cue-drop {
-  0% {
-    transform: translate3d(0, -100%, 0);
-  }
-  100% {
-    transform: translate3d(0, 200%, 0);
-  }
-}
-
-.scroll-progress-bar {
-  transform-origin: left center;
-  transform: scaleX(var(--scroll-progress, 0));
-}
-
-.marquee-track {
+/* Single-row horizontal tablist scrolling */
+.tablist-scroll {
   display: flex;
-  width: max-content;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
 }
 
-.filter-drop {
-  will-change: transform, opacity;
+.tablist-scroll::-webkit-scrollbar {
+  display: none;
 }
 
-.filter-stream-paused .filter-drop {
-  animation-play-state: paused !important;
+.tablist-scroll > [role="tab"] {
+  flex-shrink: 0;
+  scroll-snap-align: start;
 }
 
-.card-overlay-scrim {
-  background: linear-gradient(
-    to top,
-    rgba(11, 15, 23, 0.94) 0%,
-    rgba(11, 15, 23, 0.56) 46%,
-    rgba(11, 15, 23, 0.14) 100%
-  );
-}
-
-/* Magnetic / directional sweep surface for interactive ledger rows */
-.ledger-row {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.ledger-row::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #1d4ed8;
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: -1;
-}
-
-.ledger-row:hover::before,
-.ledger-row:focus-visible::before,
-.ledger-row[data-active="true"]::before {
-  transform: scaleX(1);
-}
-
-.ledger-row-light::before {
-  background: #0b0f17;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .mask-rise-play > span {
-    animation: mask-rise 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .hero-fade-play {
-    animation: hero-fade-up 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .stage-wipe {
-    animation: stage-wipe-in 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .panel-swap {
-    animation: panel-swap 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .drawer-enter {
-    animation: drawer-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .float-enter {
-    animation: float-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .check-pop {
-    animation: check-pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-
-  .marquee-track[data-paused="false"] {
-    animation: marquee-scroll 30s linear infinite;
-  }
-
-  .marquee-wrap:hover .marquee-track[data-paused="false"],
-  .marquee-wrap:focus-within .marquee-track[data-paused="false"] {
-    animation-play-state: paused;
-  }
-
-  .filter-stream-active .filter-drop {
-    animation: droplet-fall var(--drop-dur, 4.2s) linear var(--drop-delay, 0s) infinite;
-  }
-
-  .scroll-cue-line {
-    animation: scroll-cue-drop 1.9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-  }
-
-  @supports (animation-timeline: scroll()) {
-    .scroll-progress-bar {
-      animation: scroll-progress-scale auto linear both;
-      animation-timeline: scroll(root block);
-      will-change: transform;
-    }
-  }
-
-  .btn-tactile {
-    transition:
-      background-color 0.2s ease,
-      border-color 0.2s ease,
-      color 0.2s ease,
-      transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .btn-tactile:active {
-    transform: scale(0.975);
-  }
-}
-
-/* Reduced motion safety: static, sharp, 100% readable */
 @media (prefers-reduced-motion: reduce) {
-  html {
+  .tablist-scroll {
     scroll-behavior: auto;
-  }
-
-  .scroll-progress-bar {
-    display: none;
-  }
-
-  .marquee-track,
-  .filter-drop,
-  .scroll-cue-line {
-    animation: none !important;
-  }
-
-  .filter-drop {
-    opacity: 0.7 !important;
-    transform: translate3d(0, 120px, 0) !important;
-  }
-
-  .ledger-row::before {
-    transition: none;
   }
 }
