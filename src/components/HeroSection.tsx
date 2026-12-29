@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowDown, ArrowDownRight, ArrowUpRight, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, MessageCircle, Phone } from 'lucide-react';
 import { siteContent, type QuoteCategory } from '../data/siteContent';
 import type { DecodedFrameResult } from '../hooks/useFrameSequence';
 
@@ -45,11 +45,9 @@ function computeCoverCrop(
   let sh = imgH;
 
   if (canvasRatio > imgRatio) {
-    // Canvas is wider than source image: crop top/bottom of source
     sh = imgW / canvasRatio;
     sy = (imgH - sh) * 0.5;
   } else {
-    // Canvas is taller than source image (e.g. portrait mobile): crop left/right of source
     sw = imgH * canvasRatio;
     sx = (imgW - sw) * 0.5;
   }
@@ -57,9 +55,10 @@ function computeCoverCrop(
   return { imgW, imgH, canvasW, canvasH, sx, sy, sw, sh };
 }
 
-const SMOOTH_LAMBDA = 13; // Refresh-rate-independent exponential smoothing factor (1/s)
-const CROSSFADE_DELTA_THRESHOLD = 1.25; // Crossfade adjacent frames when moving slowly
-const CROSSFADE_STEPS = 40; // Quantize alpha to avoid micro-redraws
+const SMOOTH_LAMBDA = 14;
+const CROSSFADE_DELTA_THRESHOLD = 1.25;
+const CROSSFADE_STEPS = 40;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 28;
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onSelectCategory,
@@ -73,8 +72,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   subscribeFrameReady,
 }) => {
   const stages = siteContent.hero.stages;
-  // Used ONLY when disablePinnedMotion is true (reduced-motion / Save-Data click fallback).
-  // Never updated during scroll.
   const [staticStageIdx, setStaticStageIdx] = useState(0);
 
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -83,17 +80,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const scrimRef = useRef<HTMLDivElement | null>(null);
   const introOverlayRef = useRef<HTMLDivElement | null>(null);
-  const stageBadgeRef = useRef<HTMLDivElement | null>(null);
-  const stageBadgeIndexRef = useRef<HTMLSpanElement | null>(null);
-  const stageBadgeTagRef = useRef<HTMLSpanElement | null>(null);
-  const stageBadgeLabelRef = useRef<HTMLParagraphElement | null>(null);
-  const stageBadgeLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const chapterOverlayRef = useRef<HTMLDivElement | null>(null);
+  const chapterNumRef = useRef<HTMLSpanElement | null>(null);
+  const chapterEyebrowRef = useRef<HTMLParagraphElement | null>(null);
+  const chapterTitleRef = useRef<HTMLParagraphElement | null>(null);
+  const chapterBodyRef = useRef<HTMLParagraphElement | null>(null);
+  const chapterLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const chapterLinkLabelRef = useRef<HTMLSpanElement | null>(null);
+  const chapterRuleRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
-  const railStageIndexRef = useRef<HTMLSpanElement | null>(null);
-  const railStageLabelRef = useRef<HTMLSpanElement | null>(null);
-  const railStageLinkRef = useRef<HTMLAnchorElement | null>(null);
+  const ringCircleRef = useRef<SVGCircleElement | null>(null);
+  const ringLabelRef = useRef<HTMLSpanElement | null>(null);
+  const pctLabelRef = useRef<HTMLSpanElement | null>(null);
   const tabButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const tabNumberRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
   const activeStageIdxRef = useRef(0);
@@ -111,8 +110,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     introOpacity: -1,
     introY: -999,
     introVisible: true,
-    badgeOpacity: -1,
-    badgeVisible: false,
+    chapterOpacity: -1,
+    chapterY: -999,
+    chapterVisible: false,
+    ringOffset: -1,
+    pct: -1,
   });
   const coverCropRef = useRef<CoverCrop | null>(null);
   const lastDrawStateRef = useRef({
@@ -123,7 +125,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     h: 0,
   });
 
-  // Keep latest callbacks in refs so the single ticker and ScrollTrigger never tear down
   const frameApiRef = useRef({
     totalFrames,
     setFocus,
@@ -137,33 +138,37 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     getNearestDecodedFrame,
   };
 
-  // Update DOM stage labels/tabs via refs (zero React re-renders during scroll)
+  // Zero-render DOM sync for stage tabs & kinetic chapter overlay
   const syncStageDom = (nextStage: number) => {
     const prevStage = activeStageIdxRef.current;
     if (prevStage === nextStage) return;
     activeStageIdxRef.current = nextStage;
 
     const stage = stages[nextStage];
-    if (stageBadgeIndexRef.current) {
-      stageBadgeIndexRef.current.textContent = `Stage ${stage.index} / 05`;
+    const numStr = `0${nextStage + 1}`;
+    if (chapterNumRef.current) chapterNumRef.current.textContent = numStr;
+    if (ringLabelRef.current) ringLabelRef.current.textContent = numStr;
+    if (chapterEyebrowRef.current) chapterEyebrowRef.current.textContent = stage.eyebrow;
+    if (chapterTitleRef.current) chapterTitleRef.current.textContent = stage.title;
+    if (chapterBodyRef.current) chapterBodyRef.current.textContent = stage.body;
+    if (chapterLinkRef.current) chapterLinkRef.current.setAttribute('href', stage.targetHref);
+    if (chapterLinkLabelRef.current) chapterLinkLabelRef.current.textContent = stage.ctaLabel;
+
+    // Trigger crisp wipe on cobalt rule & subtle text glide on chapter switch
+    if (chapterRuleRef.current && !disablePinnedMotion) {
+      chapterRuleRef.current.animate(
+        [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+        { duration: 480, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+      );
     }
-    if (stageBadgeTagRef.current) {
-      stageBadgeTagRef.current.textContent = stage.shortTag;
-    }
-    if (stageBadgeLabelRef.current) {
-      stageBadgeLabelRef.current.textContent = stage.label;
-    }
-    if (stageBadgeLinkRef.current) {
-      stageBadgeLinkRef.current.setAttribute('href', stage.targetHref);
-    }
-    if (railStageIndexRef.current) {
-      railStageIndexRef.current.textContent = `Stage ${stage.index}:`;
-    }
-    if (railStageLabelRef.current) {
-      railStageLabelRef.current.textContent = stage.label;
-    }
-    if (railStageLinkRef.current) {
-      railStageLinkRef.current.setAttribute('href', stage.targetHref);
+    if (chapterTitleRef.current && !disablePinnedMotion) {
+      chapterTitleRef.current.animate(
+        [
+          { opacity: 0.2, transform: 'translate3d(0, 14px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+      );
     }
 
     const prevBtn = tabButtonRefs.current[prevStage];
@@ -171,19 +176,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       prevBtn.setAttribute('aria-selected', 'false');
       prevBtn.dataset.active = 'false';
     }
-    const prevNum = tabNumberRefs.current[prevStage];
-    if (prevNum) {
-      prevNum.dataset.active = 'false';
-    }
-
     const nextBtn = tabButtonRefs.current[nextStage];
     if (nextBtn) {
       nextBtn.setAttribute('aria-selected', 'true');
       nextBtn.dataset.active = 'true';
-    }
-    const nextNum = tabNumberRefs.current[nextStage];
-    if (nextNum) {
-      nextNum.dataset.active = 'true';
     }
   };
 
@@ -191,7 +187,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     const cache = lastOverlayStateRef.current;
 
     if (scrimRef.current) {
-      const scrimOpacity = Math.max(0.58, 1 - p * 0.45);
+      const scrimOpacity = Math.max(0.55, 1 - p * 0.45);
       if (Math.abs(scrimOpacity - cache.scrimOpacity) >= 0.004) {
         cache.scrimOpacity = scrimOpacity;
         scrimRef.current.style.opacity = scrimOpacity.toFixed(3);
@@ -199,15 +195,31 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     }
 
     if (progressBarRef.current) {
-      const scale = Math.max(0.04, Math.min(1, p));
+      const scale = Math.max(0.02, Math.min(1, p));
       if (Math.abs(scale - cache.progressScale) >= 0.0015) {
         cache.progressScale = scale;
         progressBarRef.current.style.transform = `scaleX(${scale.toFixed(4)})`;
       }
     }
 
+    if (ringCircleRef.current) {
+      const offset = RING_CIRCUMFERENCE * (1 - Math.max(0.04, Math.min(1, p)));
+      if (Math.abs(offset - cache.ringOffset) >= 0.25) {
+        cache.ringOffset = offset;
+        ringCircleRef.current.style.strokeDashoffset = offset.toFixed(2);
+      }
+    }
+
+    if (pctLabelRef.current) {
+      const pct = Math.round(p * 100);
+      if (pct !== cache.pct) {
+        cache.pct = pct;
+        pctLabelRef.current.textContent = `${String(pct).padStart(2, '0')}%`;
+      }
+    }
+
     if (introOverlayRef.current) {
-      const introOpacity = p <= 0.1 ? 1 : Math.max(0, 1 - (p - 0.1) / 0.11);
+      const introOpacity = p <= 0.09 ? 1 : Math.max(0, 1 - (p - 0.09) / 0.11);
       const introVisible = introOpacity > 0.005;
       if (introVisible !== cache.introVisible) {
         cache.introVisible = introVisible;
@@ -215,49 +227,50 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         introOverlayRef.current.style.pointerEvents = introVisible ? 'auto' : 'none';
       }
       if (introVisible || cache.introOpacity !== 0) {
-        const clampedOp = introVisible ? introOpacity : 0;
-        if (Math.abs(clampedOp - cache.introOpacity) >= 0.005) {
-          cache.introOpacity = clampedOp;
-          introOverlayRef.current.style.opacity = clampedOp.toFixed(3);
+        const clamped = introVisible ? introOpacity : 0;
+        if (Math.abs(clamped - cache.introOpacity) >= 0.005) {
+          cache.introOpacity = clamped;
+          introOverlayRef.current.style.opacity = clamped.toFixed(3);
         }
-        const translateY = -Math.min(28, p * 120);
-        if (Math.abs(translateY - cache.introY) >= 0.25) {
-          cache.introY = translateY;
-          introOverlayRef.current.style.transform = `translate3d(0, ${translateY.toFixed(1)}px, 0)`;
+        const y = -Math.min(34, p * 140);
+        if (Math.abs(y - cache.introY) >= 0.25) {
+          cache.introY = y;
+          introOverlayRef.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
         }
       }
     }
 
-    if (stageBadgeRef.current) {
-      const badgeOpacity = p < 0.16 ? 0 : Math.min(1, (p - 0.16) / 0.08);
-      const badgeVisible = badgeOpacity > 0.005;
-      if (badgeVisible !== cache.badgeVisible) {
-        cache.badgeVisible = badgeVisible;
-        stageBadgeRef.current.style.visibility = badgeVisible ? 'visible' : 'hidden';
-        stageBadgeRef.current.style.pointerEvents = badgeVisible ? 'auto' : 'none';
+    if (chapterOverlayRef.current) {
+      const chapterOpacity = p < 0.17 ? 0 : Math.min(1, (p - 0.17) / 0.09);
+      const chapterVisible = chapterOpacity > 0.005;
+      if (chapterVisible !== cache.chapterVisible) {
+        cache.chapterVisible = chapterVisible;
+        chapterOverlayRef.current.style.visibility = chapterVisible ? 'visible' : 'hidden';
+        chapterOverlayRef.current.style.pointerEvents = chapterVisible ? 'auto' : 'none';
       }
-      const clampedBadgeOp = badgeVisible ? badgeOpacity : 0;
-      if (Math.abs(clampedBadgeOp - cache.badgeOpacity) >= 0.005) {
-        cache.badgeOpacity = clampedBadgeOp;
-        stageBadgeRef.current.style.opacity = clampedBadgeOp.toFixed(3);
+      const clamped = chapterVisible ? chapterOpacity : 0;
+      if (Math.abs(clamped - cache.chapterOpacity) >= 0.005) {
+        cache.chapterOpacity = clamped;
+        chapterOverlayRef.current.style.opacity = clamped.toFixed(3);
+      }
+      const y = (1 - clamped) * 20;
+      if (Math.abs(y - cache.chapterY) >= 0.25) {
+        cache.chapterY = y;
+        chapterOverlayRef.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
       }
     }
 
     let nextStage = 0;
     for (let i = 0; i < stages.length; i++) {
-      if (p >= stages[i].progressStart) {
-        nextStage = i;
-      }
+      if (p >= stages[i].progressStart) nextStage = i;
     }
     syncStageDom(nextStage);
   };
 
-  // Resize canvas ONLY on window resize, capping DPR at 1.5 and never exceeding source frame width
   useEffect(() => {
     if (disablePinnedMotion) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     ctxRef.current = canvas.getContext('2d', { alpha: false, desynchronized: true });
 
     const resizeCanvas = () => {
@@ -289,30 +302,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     };
   }, [disablePinnedMotion, isMobile]);
 
-  // Mark canvas dirty whenever a newly decoded ImageBitmap lands in the window (zero React state)
   useEffect(() => {
     if (disablePinnedMotion) return;
     return subscribeFrameReady((decodedIdx) => {
       const dist = Math.abs(decodedIdx - displayFrameRef.current);
-      if (dist <= 8 || !canvasRevealedRef.current) {
-        needsDrawRef.current = true;
-      }
+      if (dist <= 8 || !canvasRevealedRef.current) needsDrawRef.current = true;
     });
   }, [disablePinnedMotion, subscribeFrameReady]);
 
-  // Track hero viewport visibility so hero ticker work pauses when scrolled off screen
   useEffect(() => {
     if (disablePinnedMotion) return;
     const section = sectionRef.current;
     if (!section) return;
-
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.some((e) => e.isIntersecting);
         heroVisibleRef.current = visible;
-        if (visible) {
-          needsDrawRef.current = true;
-        }
+        if (visible) needsDrawRef.current = true;
       },
       { rootMargin: '200px 0px' }
     );
@@ -320,7 +326,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     return () => observer.disconnect();
   }, [disablePinnedMotion]);
 
-  // Unified GSAP ScrollTrigger + single gsap.ticker interpolation & canvas render loop
   useEffect(() => {
     if (disablePinnedMotion) return;
     const section = sectionRef.current;
@@ -351,8 +356,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       const ctx = ctxRef.current;
       if (!canvas || !ctx || canvas.width === 0 || canvas.height === 0) return;
 
-      const { totalFrames: maxCount, getDecodedFrame: getExact, getNearestDecodedFrame: getNearest } =
-        frameApiRef.current;
+      const {
+        totalFrames: maxCount,
+        getDecodedFrame: getExact,
+        getNearestDecodedFrame: getNearest,
+      } = frameApiRef.current;
       const maxIdx = Math.max(0, maxCount - 1);
       const clamped = Math.max(0, Math.min(maxIdx, frameValue));
 
@@ -366,7 +374,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         const nextIdx = Math.min(maxIdx, idx0 + 1);
         const rawAlpha = clamped - idx0;
         const quantized = Math.round(rawAlpha * CROSSFADE_STEPS);
-
         if (quantized > 0 && quantized < CROSSFADE_STEPS && nextIdx !== idx0) {
           const b0 = getExact(idx0);
           const b1 = getExact(nextIdx);
@@ -417,9 +424,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       if (!canvasRevealedRef.current) {
         canvasRevealedRef.current = true;
         canvas.style.opacity = '1';
-        if (pictureRef.current) {
-          pictureRef.current.style.visibility = 'hidden';
-        }
+        if (pictureRef.current) pictureRef.current.style.visibility = 'hidden';
       }
     };
 
@@ -427,7 +432,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       const st = ScrollTrigger.create({
         trigger: section,
         start: 'top top',
-        end: () => `+=${Math.round(window.innerHeight * (isMobile ? 3.5 : 5))}`,
+        end: () => `+=${Math.round(window.innerHeight * (isMobile ? 2.2 : 3.0))}`,
         pin: true,
         anticipatePin: 1,
         refreshPriority: 10,
@@ -448,11 +453,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       scrollTriggerRef.current = st;
     }, sectionRef);
 
-    // Seed initial focus window at frame 0
     frameApiRef.current.setFocus(0, 1);
     syncScrollOverlays(0);
 
-    // Single animation loop callback driven by gsap.ticker (runs right after Lenis)
     const onTick = (_time: number, deltaTime: number) => {
       if (document.hidden) return;
       if (!heroVisibleRef.current && !needsDrawRef.current) return;
@@ -462,9 +465,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       const diff = targetFrame - currentFrame;
       const absDiff = Math.abs(diff);
 
-      if (absDiff < 0.002 && !needsDrawRef.current) {
-        return;
-      }
+      if (absDiff < 0.002 && !needsDrawRef.current) return;
 
       const dt = Math.min(0.05, Math.max(0.001, deltaTime / 1000));
       let nextFrame = targetFrame;
@@ -472,18 +473,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       if (absDiff >= 0.002) {
         const factor = 1 - Math.exp(-SMOOTH_LAMBDA * dt);
         nextFrame = currentFrame + diff * factor;
-        if (Math.abs(targetFrame - nextFrame) < 0.002) {
-          nextFrame = targetFrame;
-        }
+        if (Math.abs(targetFrame - nextFrame) < 0.002) nextFrame = targetFrame;
         displayFrameRef.current = nextFrame;
 
         const maxIdx = Math.max(1, frameApiRef.current.totalFrames - 1);
         const nextProgress = Math.max(0, Math.min(1, nextFrame / maxIdx));
-        if (Math.abs(nextProgress - displayProgressRef.current) > 0.0004 || nextFrame === targetFrame) {
+        if (
+          Math.abs(nextProgress - displayProgressRef.current) > 0.0004 ||
+          nextFrame === targetFrame
+        ) {
           displayProgressRef.current = nextProgress;
           syncScrollOverlays(nextProgress);
         }
-
         frameApiRef.current.setFocus(nextFrame, scrollDirRef.current);
       }
 
@@ -493,7 +494,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     };
 
     gsap.ticker.add(onTick);
-
     return () => {
       gsap.ticker.remove(onTick);
       scrollTriggerRef.current = null;
@@ -508,25 +508,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     }
     if (scrollTriggerRef.current) {
       const st = scrollTriggerRef.current;
-      const targetProgress =
-        idx === 0
-          ? 0
-          : Math.min(0.98, stages[idx].progressStart + 0.04);
+      const targetProgress = idx === 0 ? 0 : Math.min(0.98, stages[idx].progressStart + 0.04);
       const targetScroll = st.start + (st.end - st.start) * targetProgress;
-      if (onScrollToY) {
-        onScrollToY(targetScroll);
-      } else {
-        window.scrollTo({ top: targetScroll, behavior: 'smooth' });
-      }
+      if (onScrollToY) onScrollToY(targetScroll);
+      else window.scrollTo({ top: targetScroll, behavior: 'smooth' });
     }
   };
 
-  const handleCurrentStageAction = () => {
+  const handleChapterAction = () => {
     const idx = disablePinnedMotion ? staticStageIdx : activeStageIdxRef.current;
     const stage = stages[idx];
-    if (stage?.quoteCategory && onSelectCategory) {
-      onSelectCategory(stage.quoteCategory);
-    }
+    if (stage?.quoteCategory && onSelectCategory) onSelectCategory(stage.quoteCategory);
   };
 
   const initialStage = stages[disablePinnedMotion ? staticStageIdx : 0];
@@ -536,9 +528,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       id="hero"
       ref={sectionRef}
       aria-label="Introduction"
-      className="relative h-[100svh] min-h-[640px] w-full bg-[#141312] text-[#F4F0E8] flex flex-col justify-between overflow-hidden"
+      className="relative h-[100svh] min-h-[620px] w-full bg-[#0B0F17] text-[#F4F6FA] flex flex-col justify-between overflow-hidden"
     >
-      {/* Background Frame Layer: Immediate LCP WebP poster + single HiDPI Scroll-Scrubbed Canvas */}
+      {/* Background Scroll-Scrubbed Film Canvas */}
       <div className="absolute inset-0 z-0" style={{ contain: 'strict' }}>
         <picture ref={pictureRef}>
           <source
@@ -566,121 +558,216 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
           />
         )}
 
-        {/* Editorial contrast scrims — updated via ref without React renders */}
         <div
           ref={scrimRef}
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#141312]/90 via-[#141312]/58 to-[#141312]/28"
+          className="absolute inset-0 bg-gradient-to-r from-[#0B0F17]/95 via-[#0B0F17]/66 to-[#0B0F17]/20"
           style={{ opacity: 1, willChange: 'opacity' }}
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#141312] via-transparent to-[#141312]/62"
+          className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-[#0B0F17]/58"
         />
+
+        {/* Subtle Architectural Drafting Corner Ticks */}
+        <div aria-hidden="true" className="hidden lg:block pointer-events-none absolute inset-x-10 top-24 bottom-20 border border-white/[0.06]">
+          <span className="absolute -top-px -left-px w-6 h-px bg-[#60A5FA]/70" />
+          <span className="absolute -top-px -left-px w-px h-6 bg-[#60A5FA]/70" />
+          <span className="absolute -top-px -right-px w-6 h-px bg-[#D4B483]/70" />
+          <span className="absolute -top-px -right-px w-px h-6 bg-[#D4B483]/70" />
+          <span className="absolute -bottom-px -left-px w-6 h-px bg-[#D4B483]/70" />
+          <span className="absolute -bottom-px -left-px w-px h-6 bg-[#D4B483]/70" />
+          <span className="absolute -bottom-px -right-px w-6 h-px bg-[#60A5FA]/70" />
+          <span className="absolute -bottom-px -right-px w-px h-6 bg-[#60A5FA]/70" />
+        </div>
       </div>
 
-      {/* Main content container — headline and both buttons immediately visible at scroll 0 */}
-      <div className="relative z-10 mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-10 pt-24 sm:pt-28 pb-6 flex-1 flex flex-col justify-center">
+      {/* Main Content & Kinetic Text Overlays */}
+      <div className="relative z-10 mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-10 pt-24 sm:pt-28 pb-8 flex-1 flex flex-col justify-center">
+        {/* Opening Statement with Masked Baseline Title Reveals */}
         <div ref={introOverlayRef} className="max-w-4xl">
-          <div className="inline-flex items-center gap-2.5 border border-[#D9B98A]/35 bg-[#141312]/78 px-3.5 py-1.5 rounded-[2px] mb-5">
-            <span className="w-2 h-2 rounded-full bg-[#2FA7A0] shrink-0" aria-hidden="true" />
-            <span className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.14em] text-[#D9B98A]">
-              {siteContent.hero.eyebrow}
-            </span>
-          </div>
+          <p
+            className="hero-fade-play text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#D4B483] mb-4"
+            style={{ animationDelay: '40ms' }}
+          >
+            {siteContent.hero.eyebrow}
+          </p>
 
-          <h1 className="font-display-tight text-[clamp(2.3rem,5vw,4.55rem)] font-extrabold uppercase text-[#F4F0E8] max-w-[23ch]">
-            {siteContent.hero.headline}
+          <h1 className="font-display-tight text-[clamp(2.55rem,5.2vw,4.9rem)] font-extrabold uppercase text-white">
+            <span className="line-mask mask-rise-play">
+              <span style={{ animationDelay: '90ms' }}>Water Filter Media,</span>
+            </span>
+            <span className="line-mask mask-rise-play">
+              <span style={{ animationDelay: '170ms' }}>Building Materials &amp;</span>
+            </span>
+            <span className="line-mask mask-rise-play">
+              <span style={{ animationDelay: '250ms' }}>
+                Civil Construction{' '}
+                <span className="text-[#60A5FA] whitespace-nowrap">Since 1994</span>
+              </span>
+            </span>
           </h1>
 
-          <p className="mt-4 sm:mt-5 text-[0.95rem] sm:text-lg leading-relaxed text-[#F4F0E8]/86 max-w-2xl font-normal">
+          <p
+            className="hero-fade-play mt-5 text-base sm:text-lg leading-relaxed text-[#E5E7EB] max-w-2xl"
+            style={{ animationDelay: '340ms' }}
+          >
             {siteContent.hero.subheadline}
           </p>
 
-          <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+          <div
+            className="hero-fade-play mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4"
+            style={{ animationDelay: '420ms' }}
+          >
             <a
               href={siteContent.company.whatsappPrimaryUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2.5 rounded-[4px] bg-[#2FA7A0] px-6 py-3.5 sm:py-4 text-sm sm:text-base font-bold text-[#141312] hover:bg-[#38b8b0] transition-colors shadow-lg shadow-black/30"
+              className="btn-tactile inline-flex items-center justify-center gap-2.5 rounded-[4px] bg-[#1D4ED8] px-6 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-[#1E40AF]"
             >
               <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>{siteContent.hero.primaryCta}</span>
             </a>
 
             <a
-              href="#products"
-              className="inline-flex items-center justify-center gap-2 rounded-[4px] border border-[#D9B98A]/60 bg-[#141312]/72 px-6 py-3.5 sm:py-4 text-sm sm:text-base font-semibold text-[#F4F0E8] hover:border-[#D9B98A] hover:bg-[#1E1C1A] transition-colors"
+              href={siteContent.contact.phones[0].telHref}
+              className="btn-tactile inline-flex items-center justify-center gap-2 rounded-[4px] border border-white/30 bg-[#0B0F17]/70 px-6 py-3.5 text-sm sm:text-base font-semibold text-white hover:border-[#D4B483] hover:bg-[#111827] tabular-nums"
             >
+              <Phone className="w-4 h-4 text-[#D4B483]" aria-hidden="true" />
               <span>{siteContent.hero.secondaryCta}</span>
-              <ArrowDownRight className="w-4 h-4 text-[#D9B98A]" aria-hidden="true" />
             </a>
           </div>
-
-          {!disablePinnedMotion && (
-            <div className="hidden sm:inline-flex items-center gap-2 mt-7 font-mono text-[11px] uppercase tracking-[0.16em] text-[#D9B98A]/85">
-              <ArrowDown className="w-3.5 h-3.5 text-[#2FA7A0]" aria-hidden="true" />
-              <span>{siteContent.hero.scrollPrompt}</span>
-            </div>
-          )}
         </div>
 
-        {/* Floating Stage Spotlight Label (appears smoothly during scroll stages 02..05) */}
+        {/* Dynamic Scroll-Linked Chapter Text Overlay (stages 2..5) */}
         {!disablePinnedMotion && (
           <div
-            ref={stageBadgeRef}
-            style={{ opacity: 0, visibility: 'hidden', pointerEvents: 'none', willChange: 'opacity' }}
-            className="absolute left-4 sm:left-6 lg:left-10 bottom-24 sm:bottom-24 z-20 max-w-md"
+            ref={chapterOverlayRef}
+            style={{
+              opacity: 0,
+              visibility: 'hidden',
+              pointerEvents: 'none',
+              willChange: 'transform, opacity',
+            }}
+            className="absolute inset-x-4 sm:inset-x-6 lg:inset-x-10 bottom-12 sm:bottom-16 max-w-2xl"
           >
-            <div className="rounded-[4px] border border-[#D9B98A]/40 bg-[#141312]/92 p-4 sm:p-5 shadow-2xl shadow-black/50">
-              <div className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[#2FA7A0]">
-                <span ref={stageBadgeIndexRef}>Stage {initialStage.index} / 05</span>
-                <span className="text-[#8C8A85]">·</span>
-                <span ref={stageBadgeTagRef} className="text-[#D9B98A]">
-                  {initialStage.shortTag}
-                </span>
+            {/* Large faint kinetic chapter numeral */}
+            <span
+              ref={chapterNumRef}
+              aria-hidden="true"
+              className="block font-display-tight text-7xl sm:text-8xl lg:text-[7rem] font-extrabold text-white/15 leading-none -mb-5 select-none tabular-nums"
+            >
+              02
+            </span>
+            <div
+              ref={chapterRuleRef}
+              aria-hidden="true"
+              className="h-[3px] w-24 bg-[#1D4ED8] origin-left mb-3"
+            />
+            <p
+              ref={chapterEyebrowRef}
+              className="text-xs font-bold uppercase tracking-[0.14em] text-[#D4B483]"
+            >
+              {stages[1].eyebrow}
+            </p>
+            <p
+              ref={chapterTitleRef}
+              className="mt-2 font-display-tight text-3xl sm:text-5xl lg:text-6xl font-extrabold uppercase text-white"
+            >
+              {stages[1].title}
+            </p>
+            <p
+              ref={chapterBodyRef}
+              className="mt-3 text-sm sm:text-base lg:text-lg leading-relaxed text-[#E5E7EB] max-w-xl"
+            >
+              {stages[1].body}
+            </p>
+            <a
+              ref={chapterLinkRef}
+              href={stages[1].targetHref}
+              onClick={handleChapterAction}
+              className="group mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#60A5FA] hover:text-white transition-colors"
+            >
+              <span ref={chapterLinkLabelRef}>{stages[1].ctaLabel}</span>
+              <ArrowUpRight
+                className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
+        )}
+
+        {/* Live Circular SVG Scroll Progress Ring Gauge (bottom-right desktop) */}
+        {!disablePinnedMotion && (
+          <div
+            aria-hidden="true"
+            className="hidden md:flex flex-col items-center gap-2 absolute right-10 bottom-12 z-20"
+          >
+            <div className="relative w-16 h-16 flex items-center justify-center">
+              <svg viewBox="0 0 64 64" className="w-16 h-16 -rotate-90">
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="28"
+                  fill="rgba(11,15,23,0.55)"
+                  stroke="rgba(255,255,255,0.16)"
+                  strokeWidth="2"
+                />
+                <circle
+                  ref={ringCircleRef}
+                  cx="32"
+                  cy="32"
+                  r="28"
+                  fill="none"
+                  stroke="#60A5FA"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDashoffset={RING_CIRCUMFERENCE * 0.96}
+                />
+              </svg>
+              <span
+                ref={ringLabelRef}
+                className="absolute font-display-tight text-lg font-extrabold text-white tabular-nums"
+              >
+                01
+              </span>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <span
+                ref={pctLabelRef}
+                className="text-[11px] font-bold tracking-wider text-[#D4B483] tabular-nums"
+              >
+                00%
+              </span>
+              <div className="w-px h-7 bg-white/20 overflow-hidden">
+                <div className="scroll-cue-line w-full h-3 bg-[#60A5FA]" />
               </div>
-              <p
-                ref={stageBadgeLabelRef}
-                className="mt-1.5 font-display-tight text-2xl sm:text-3xl font-extrabold uppercase text-[#F4F0E8]"
-              >
-                {initialStage.label}
-              </p>
-              <a
-                ref={stageBadgeLinkRef}
-                href={initialStage.targetHref}
-                onClick={handleCurrentStageAction}
-                className="mt-3 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.12em] text-[#D9B98A] hover:text-[#2FA7A0] transition-colors"
-              >
-                <span>Jump to section</span>
-                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-              </a>
             </div>
           </div>
         )}
       </div>
 
-      {/* Bottom architectural 5-stage progress rail */}
+      {/* Bottom 5-Chapter Navigation Rail */}
       <div
-        className="relative z-20 border-t border-[#2E2B27]/90 bg-[#141312]/94"
+        className="relative z-20 border-t border-[#1F2937] bg-[#0B0F17]/94"
         style={{ contain: 'layout style' }}
       >
-        {/* Live continuous scroll progress hairline (compositor-only scaleX, zero layout) */}
         {!disablePinnedMotion && (
-          <div className="h-[2px] w-full bg-[#2E2B27] overflow-hidden">
+          <div className="h-[2px] w-full bg-[#1F2937] overflow-hidden">
             <div
               ref={progressBarRef}
-              className="h-full w-full bg-[#2FA7A0] origin-left"
-              style={{ transform: 'scaleX(0.04)', willChange: 'transform' }}
+              className="h-full w-full bg-gradient-to-r from-[#1D4ED8] to-[#D4B483] origin-left"
+              style={{ transform: 'scaleX(0.02)', willChange: 'transform' }}
             />
           </div>
         )}
 
-        <div className="mx-auto max-w-[1380px] pl-4 pr-20 sm:pl-6 sm:pr-44 lg:pl-10 lg:pr-48 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10 py-3 flex items-center justify-between gap-4">
           <div
-            className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0"
+            className="flex items-center gap-3.5 sm:gap-7 overflow-x-auto pb-0.5 sm:pb-0"
             role="tablist"
-            aria-label="Material journey stages"
+            aria-label="Company capabilities"
           >
             {stages.map((stage, idx) => {
               const isInitialActive = disablePinnedMotion ? idx === staticStageIdx : idx === 0;
@@ -695,37 +782,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   aria-selected={isInitialActive}
                   data-active={isInitialActive ? 'true' : 'false'}
                   onClick={() => handleStageTabClick(idx)}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] border text-[11px] font-mono uppercase tracking-[0.06em] transition-colors cursor-pointer border-[#2E2B27] bg-transparent text-[#8C8A85] hover:text-[#F4F0E8] hover:border-[#8C8A85]/60 data-[active=true]:border-[#D9B98A] data-[active=true]:bg-[#D9B98A]/15 data-[active=true]:text-[#F4F0E8]"
+                  className="shrink-0 py-1.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer border-transparent text-[#9CA3AF] hover:text-white data-[active=true]:border-[#60A5FA] data-[active=true]:text-white"
                 >
-                  <span
-                    ref={(el) => {
-                      tabNumberRefs.current[idx] = el;
-                    }}
-                    data-active={isInitialActive ? 'true' : 'false'}
-                    className="text-[#8C8A85] data-[active=true]:text-[#2FA7A0]"
-                  >
-                    {stage.index}
-                  </span>
-                  <span>{stage.shortTag}</span>
+                  {stage.shortTag}
                 </button>
               );
             })}
           </div>
 
           <a
-            ref={railStageLinkRef}
-            href={initialStage.targetHref}
-            onClick={handleCurrentStageAction}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[#D9B98A] hover:text-[#F4F0E8] transition-colors shrink-0"
+            href="#order"
+            className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-[#D4B483] hover:text-white transition-colors shrink-0"
           >
-            <span
-              ref={railStageIndexRef}
-              className="font-mono uppercase tracking-[0.1em] text-[#8C8A85]"
-            >
-              Stage {initialStage.index}:
-            </span>
-            <span ref={railStageLabelRef}>{initialStage.label}</span>
-            <ArrowUpRight className="w-4 h-4 text-[#2FA7A0]" aria-hidden="true" />
+            <span>Request quote</span>
+            <ArrowUpRight className="w-4 h-4 text-[#60A5FA]" aria-hidden="true" />
           </a>
         </div>
       </div>

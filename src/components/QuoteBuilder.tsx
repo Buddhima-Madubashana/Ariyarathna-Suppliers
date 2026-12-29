@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, Copy, MessageCircle } from 'lucide-react';
+import { AlertCircle, Check, Copy, MessageCircle, Phone } from 'lucide-react';
 import {
   siteContent,
   buildWhatsAppQuoteMessage,
@@ -7,27 +7,18 @@ import {
   type QuoteCategory,
   type QuoteFormData,
 } from '../data/siteContent';
-import { TipperTruckProgress } from './TipperTruckProgress';
-import { EditorialReveal } from './EditorialReveal';
 
 interface QuoteBuilderProps {
   selectedCategory: QuoteCategory;
   onCategoryChange: (category: QuoteCategory) => void;
-  reducedMotion?: boolean;
 }
 
-const STEPS = [
-  { num: 1 as const, label: 'Material', shortLabel: 'Material' },
-  { num: 2 as const, label: 'Quantity & Location', shortLabel: 'Quantity' },
-  { num: 3 as const, label: 'Contact & Preview', shortLabel: 'Contact' },
-];
+const PHONE_PATTERN = '[+\\d\\s\\-()]{9,20}';
 
 export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({
   selectedCategory,
   onCategoryChange,
-  reducedMotion = false,
 }) => {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [formData, setFormData] = useState<QuoteFormData>({
     category: selectedCategory,
     quantity: '',
@@ -35,113 +26,158 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({
     name: '',
     phone: '',
   });
-  const [errors, setErrors] = useState<Partial<Record<keyof QuoteFormData, string>>>({});
-  const [touched, setTouched] = useState<Partial<Record<keyof QuoteFormData, boolean>>>({});
   const [copied, setCopied] = useState(false);
-
-  const quantityRef = useRef<HTMLInputElement | null>(null);
-  const locationRef = useRef<HTMLInputElement | null>(null);
-  const nameRef = useRef<HTMLInputElement | null>(null);
-  const phoneRef = useRef<HTMLInputElement | null>(null);
+  const [copyStatus, setCopyStatus] = useState<string>('');
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const announcerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setFormData((prev) => ({ ...prev, category: selectedCategory }));
   }, [selectedCategory]);
 
-  const validateSingleField = (key: keyof QuoteFormData, value: string): string | undefined => {
-    const trimmed = value.trim();
-    if (key === 'quantity' && !trimmed) {
-      return 'Enter an estimated quantity (for example: 3 cubes, 10 tons, or 25 bags).';
-    }
-    if (key === 'location' && !trimmed) {
-      return 'Enter the delivery town or project site location.';
-    }
-    if (key === 'name' && !trimmed) {
-      return 'Enter your name or company name.';
-    }
-    if (key === 'phone') {
-      const cleaned = trimmed.replace(/[^\d+]/g, '');
-      if (cleaned.length < 9) {
-        return 'Enter a valid Sri Lankan phone or WhatsApp number (at least 9 digits).';
+  // Synchronize aria-invalid and aria-describedby with :user-invalid (with fallback)
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+
+    const supportsUserInvalid =
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('selector(:user-invalid)');
+
+    const dirtyState = new WeakMap<
+      HTMLInputElement,
+      { interacted: boolean; blurred: boolean }
+    >();
+    const flagged = new WeakSet<HTMLInputElement>();
+    const announced = new WeakSet<HTMLInputElement>();
+    let announceTimer: number | undefined;
+    let announcedField: HTMLInputElement | null = null;
+
+    const linkError = (el: HTMLInputElement, shown: boolean) => {
+      const errorId = el.dataset.error;
+      if (!errorId) return;
+      const ids = (el.getAttribute('aria-describedby') || '')
+        .split(/\s+/)
+        .filter((id) => id && id !== errorId);
+      if (shown) ids.push(errorId);
+      if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+      else el.removeAttribute('aria-describedby');
+    };
+
+    const announceError = (el: HTMLInputElement) => {
+      const errorId = el.dataset.error;
+      const announcer = announcerRef.current;
+      if (!errorId || !announcer) return;
+      const errEl = document.getElementById(errorId);
+      if (!errEl) return;
+      const labelText = el.labels?.[0]?.textContent?.replace('*', '').trim() ?? '';
+      const errorText = errEl.textContent?.trim() ?? '';
+      window.clearTimeout(announceTimer);
+      announcer.textContent = '';
+      announcedField = el;
+      announceTimer = window.setTimeout(() => {
+        announcer.textContent = labelText ? `${labelText}: ${errorText}` : errorText;
+      }, 450);
+    };
+
+    const isElementUserInvalid = (el: HTMLInputElement): boolean => {
+      if (supportsUserInvalid) return el.matches(':user-invalid');
+      return el.classList.contains('user-invalid-fallback');
+    };
+
+    const syncAria = (el: HTMLInputElement, announce = false) => {
+      const invalid = isElementUserInvalid(el);
+      if (invalid) {
+        if (announce && !announced.has(el)) {
+          announceError(el);
+          announced.add(el);
+        }
+        el.setAttribute('aria-invalid', 'true');
+        linkError(el, true);
+        flagged.add(el);
+      } else if (flagged.has(el) || el.getAttribute('aria-invalid') !== 'true') {
+        el.setAttribute('aria-invalid', 'false');
+        linkError(el, false);
+        flagged.delete(el);
+        announced.delete(el);
+        if (announcedField === el && announcerRef.current) {
+          window.clearTimeout(announceTimer);
+          announcerRef.current.textContent = '';
+        }
       }
-    }
-    return undefined;
-  };
+    };
+
+    const updateFallbackClass = (el: HTMLInputElement) => {
+      if (supportsUserInvalid) return;
+      const valid = el.validity.valid;
+      el.classList.toggle('user-invalid-fallback', !valid);
+      el.classList.toggle('user-valid-fallback', valid);
+    };
+
+    const inputs = Array.from(form.querySelectorAll<HTMLInputElement>('input.quote-input'));
+    inputs.forEach((input) => input.setAttribute('aria-invalid', 'false'));
+
+    const onBlur = (e: Event) => {
+      const el = e.target as HTMLInputElement;
+      if (!el.matches?.('input.quote-input')) return;
+      if (!supportsUserInvalid) {
+        const st = dirtyState.get(el) ?? { interacted: false, blurred: false };
+        st.blurred = true;
+        dirtyState.set(el, st);
+        if (st.interacted) updateFallbackClass(el);
+      }
+      syncAria(el, true);
+    };
+
+    const onInput = (e: Event) => {
+      const el = e.target as HTMLInputElement;
+      if (!el.matches?.('input.quote-input')) return;
+      if (!supportsUserInvalid) {
+        const st = dirtyState.get(el) ?? { interacted: false, blurred: false };
+        st.interacted = true;
+        dirtyState.set(el, st);
+        if (st.blurred) updateFallbackClass(el);
+      }
+      syncAria(el, false);
+    };
+
+    const onInvalid = (e: Event) => {
+      const el = e.target as HTMLInputElement;
+      if (!el.matches?.('input.quote-input')) return;
+      if (!supportsUserInvalid) {
+        dirtyState.set(el, { interacted: true, blurred: true });
+        updateFallbackClass(el);
+      }
+      announced.add(el);
+      syncAria(el, false);
+    };
+
+    form.addEventListener('blur', onBlur, true);
+    form.addEventListener('input', onInput);
+    form.addEventListener('invalid', onInvalid, true);
+
+    return () => {
+      window.clearTimeout(announceTimer);
+      form.removeEventListener('blur', onBlur, true);
+      form.removeEventListener('input', onInput);
+      form.removeEventListener('invalid', onInvalid, true);
+    };
+  }, []);
 
   const updateField = <K extends keyof QuoteFormData>(key: K, value: QuoteFormData[K]) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
     if (key === 'category') {
       onCategoryChange(value as QuoteCategory);
     }
-    // Re-validate only after user has interacted/blurred or tried submitting
-    if (touched[key] || errors[key]) {
-      const msg = validateSingleField(key, String(value));
-      setErrors((prev) => {
-        const next = { ...prev };
-        if (msg) next[key] = msg;
-        else delete next[key];
-        return next;
-      });
-    }
   };
 
-  const handleBlur = (key: keyof QuoteFormData) => {
-    setTouched((prev) => ({ ...prev, [key]: true }));
-    const msg = validateSingleField(key, String(formData[key]));
-    setErrors((prev) => {
-      const next = { ...prev };
-      if (msg) next[key] = msg;
-      else delete next[key];
-      return next;
-    });
-  };
-
-  const validateStep = (targetStep: 1 | 2 | 3, focusFirstInvalid = true): boolean => {
-    const nextErrors: Partial<Record<keyof QuoteFormData, string>> = {};
-    if (targetStep === 2) {
-      const qErr = validateSingleField('quantity', formData.quantity);
-      const lErr = validateSingleField('location', formData.location);
-      if (qErr) nextErrors.quantity = qErr;
-      if (lErr) nextErrors.location = lErr;
-      setTouched((prev) => ({ ...prev, quantity: true, location: true }));
-    }
-    if (targetStep === 3) {
-      const nErr = validateSingleField('name', formData.name);
-      const pErr = validateSingleField('phone', formData.phone);
-      if (nErr) nextErrors.name = nErr;
-      if (pErr) nextErrors.phone = pErr;
-      setTouched((prev) => ({ ...prev, name: true, phone: true }));
-    }
-
-    setErrors((prev) => ({ ...prev, ...nextErrors }));
-
-    if (focusFirstInvalid) {
-      if (nextErrors.quantity) quantityRef.current?.focus();
-      else if (nextErrors.location) locationRef.current?.focus();
-      else if (nextErrors.name) nameRef.current?.focus();
-      else if (nextErrors.phone) phoneRef.current?.focus();
-    }
-
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleNext = () => {
-    if (step === 1) {
-      setStep(2);
-    } else if (step === 2 && validateStep(2)) {
-      setStep(3);
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const step2Valid = validateStep(2, false);
-    if (!step2Valid) {
-      setStep(2);
-      return;
-    }
-    const step3Valid = validateStep(3, true);
-    if (!step3Valid) {
+    const form = e.currentTarget;
+    if (!form.checkValidity()) {
+      const firstInvalid = form.querySelector<HTMLInputElement>('input.quote-input:invalid');
+      firstInvalid?.focus();
       return;
     }
     const url = buildWhatsAppQuoteUrl(formData);
@@ -155,432 +191,310 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({
     try {
       await navigator.clipboard.writeText(previewMessage);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopyStatus('Message copied to clipboard.');
+      window.setTimeout(() => {
+        setCopied(false);
+        setCopyStatus('');
+      }, 2200);
     } catch {
-      // Ignore clipboard permission errors
+      setCopyStatus('Copy unavailable. Select and copy the message text manually.');
     }
   };
 
   return (
     <section
-      id="quote"
-      aria-labelledby="quote-heading"
-      className="relative bg-[#141312] text-[#F4F0E8] mineral-grain py-28 sm:py-36 lg:py-44"
+      id="order"
+      aria-labelledby="order-heading"
+      className="bg-[#0B0F17] text-[#F4F6FA] py-20 sm:py-24 lg:py-28 border-t border-[#1F2937]"
     >
-      <div className="relative z-10 mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-        {/* Editorial Statement Header */}
-        <div className="mb-14 sm:mb-20">
-          <EditorialReveal reducedMotion={reducedMotion} as="header" className="max-w-5xl">
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#2FA7A0] mb-6 sm:mb-8">
-              {siteContent.quote.eyebrow}
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end mb-12">
+          <header className="lg:col-span-6">
+            <p className="section-eyebrow text-[#60A5FA] mb-3">
+              {siteContent.order.eyebrow}
             </p>
-            <h2 id="quote-heading" className="editorial-statement text-[#F4F0E8]">
-              Get a{' '}
-              <span className="text-[#2FA7A0]">Fast</span>{' '}
-              Material Estimate.
+            <h2 id="order-heading" className="section-heading text-white">
+              {siteContent.order.heading}
             </h2>
-          </EditorialReveal>
+          </header>
 
-          <EditorialReveal
-            as="p"
-            reducedMotion={reducedMotion}
-            delayMs={80}
-            className="mt-8 sm:mt-12 editorial-lead text-[#F4F0E8]/78 max-w-[44ch]"
-          >
-            {siteContent.quote.text}
-          </EditorialReveal>
+          <p className="lg:col-span-6 section-lead text-[#D1D5DB] max-w-[58ch]">
+            {siteContent.order.text}
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start border-t border-[#2E2B27] pt-12 sm:pt-16">
-          {/* Left column: Tipper Truck Progress */}
-          <div className="lg:col-span-5 space-y-6">
-            <TipperTruckProgress step={step} reducedMotion={reducedMotion} />
-            <p className="text-sm text-[#8C8A85] leading-relaxed">
-              Your quote request opens directly in WhatsApp with your materials, quantity, and site location formatted for a fast reply from Nawagamuwa.
-            </p>
-          </div>
+        {/* Simple 3-Step Order Flow Strip */}
+        <ol
+          aria-label="How ordering works"
+          className="mb-10 grid grid-cols-1 md:grid-cols-3 gap-6 py-6 border-y border-[#1F2937]"
+        >
+          {siteContent.order.steps.map((step) => (
+            <li key={step.num} className="flex items-start gap-4">
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#1D4ED8] text-white text-sm font-bold shrink-0 tabular-nums">
+                {step.num}
+              </span>
+              <div>
+                <p className="text-base font-bold text-white">{step.title}</p>
+                <p className="mt-1 text-sm text-[#9CA3AF] leading-relaxed">{step.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
 
-          {/* Right column: 3-Step Interactive Form */}
-          <div className="lg:col-span-7 rounded-[4px] border border-[#2E2B27] bg-[#1E1C1A] p-6 sm:p-8 lg:p-10">
-            {/* Step Indicator Tabs */}
-            <ol
-              aria-label="Quote builder steps"
-              className="grid grid-cols-3 gap-2 sm:gap-3 pb-6 mb-8 border-b border-[#2E2B27]"
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          {/* Left: Direct Single-View Order Form */}
+          <div className="lg:col-span-7">
+            <form
+              ref={formRef}
+              onSubmit={handleSubmit}
+              data-whatsapp-href={whatsappUrl}
+              className="space-y-6 rounded-[10px] border border-[#1F2937] bg-[#121826] p-6 sm:p-8"
             >
-              {STEPS.map((s) => {
-                const isActive = step === s.num;
-                const isCompleted = step > s.num;
-                return (
-                  <li key={s.num}>
-                    <button
-                      type="button"
-                      aria-current={isActive ? 'step' : undefined}
-                      onClick={() => {
-                        if (s.num < step) {
-                          setStep(s.num);
-                        } else if (s.num === 2 && step === 1) {
-                          setStep(2);
-                        } else if (s.num === 3 && validateStep(2)) {
-                          setStep(3);
-                        }
-                      }}
-                      className={`w-full text-left px-3 py-2.5 rounded-[4px] border transition-colors cursor-pointer ${
-                        isActive
-                          ? 'border-[#2FA7A0] bg-[#2FA7A0]/12 text-[#F4F0E8]'
-                          : isCompleted
-                            ? 'border-[#D9B98A]/45 bg-[#141312] text-[#D9B98A]'
-                            : 'border-[#2E2B27] bg-[#141312]/60 text-[#8C8A85]'
-                      }`}
-                    >
-                      <span className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">
-                        <span className="inline-flex items-center gap-1">
-                          {isCompleted ? (
-                            <Check className="w-3.5 h-3.5 text-[#2FA7A0]" aria-hidden="true" />
-                          ) : (
-                            <span>0{s.num}</span>
-                          )}
-                        </span>
-                        <span className="sm:hidden">{s.shortLabel}</span>
-                        <span className="hidden sm:inline truncate">{s.label}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-
-            <form onSubmit={handleSubmit} noValidate data-whatsapp-href={whatsappUrl}>
-              {/* STEP 1: MATERIAL */}
-              {step === 1 && (
-                <fieldset>
-                  <legend className="font-display-tight text-2xl sm:text-3xl font-bold uppercase text-[#F4F0E8] mb-2">
-                    1. Select {siteContent.quote.fields.categoryLabel}
-                  </legend>
-                  <p className="text-sm text-[#8C8A85] mb-6">
-                    Choose the material or service category for your estimate.
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    {siteContent.quote.categories.map((cat) => {
-                      const selected = formData.category === cat.value;
-                      return (
-                        <label
-                          key={cat.value}
-                          className={`relative flex flex-col justify-between p-4 sm:p-5 rounded-[4px] border cursor-pointer transition-colors ${
+              <fieldset>
+                <legend className="text-sm font-semibold text-white mb-3">
+                  {siteContent.order.fields.categoryLabel}
+                </legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {siteContent.order.categories.map((cat) => {
+                    const selected = formData.category === cat.value;
+                    return (
+                      <label
+                        key={cat.value}
+                        className={`flex items-start gap-3 p-3.5 rounded-[6px] border cursor-pointer transition-colors ${
+                          selected
+                            ? 'border-[#60A5FA] bg-[#1D4ED8]/20 text-white'
+                            : 'border-[#2A3444] bg-[#0B0F17] text-[#D1D5DB] hover:border-[#60A5FA]/60'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="materialCategory"
+                          value={cat.value}
+                          checked={selected}
+                          onChange={() => updateField('category', cat.value)}
+                          className="sr-only"
+                        />
+                        <span
+                          className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                             selected
-                              ? 'border-[#2FA7A0] bg-[#2FA7A0]/14 text-[#F4F0E8]'
-                              : 'border-[#2E2B27] bg-[#141312] text-[#F4F0E8]/85 hover:border-[#D9B98A]/55'
+                              ? 'border-[#60A5FA] bg-[#1D4ED8] text-white'
+                              : 'border-[#6B7280]'
                           }`}
+                          aria-hidden="true"
                         >
-                          <input
-                            type="radio"
-                            name="materialCategory"
-                            value={cat.value}
-                            checked={selected}
-                            onChange={() => updateField('category', cat.value)}
-                            className="sr-only"
-                          />
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-display-tight text-2xl font-bold uppercase">
-                              {cat.value}
-                            </span>
-                            <span
-                              className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-                                selected
-                                  ? 'border-[#2FA7A0] bg-[#2FA7A0] text-[#141312]'
-                                  : 'border-[#8C8A85]'
-                              }`}
-                              aria-hidden="true"
-                            >
-                              {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                            </span>
-                          </div>
-                          <span className="mt-2 text-xs text-[#8C8A85] leading-relaxed">
+                          {selected && <Check className="check-pop w-3 h-3 stroke-[3]" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold">{cat.value}</span>
+                          <span className="block text-xs text-[#9CA3AF] mt-0.5 leading-snug">
                             {cat.hint}
                           </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              )}
-
-              {/* STEP 2: QUANTITY & LOCATION */}
-              {step === 2 && (
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="font-display-tight text-2xl sm:text-3xl font-bold uppercase text-[#F4F0E8]">
-                      2. Quantity &amp; Delivery Location
-                    </h3>
-                    <p className="text-sm text-[#8C8A85] mt-1">
-                      Selected category:{' '}
-                      <span className="text-[#D9B98A] font-medium">{formData.category}</span>
-                    </p>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="quote-quantity"
-                      className="block text-sm font-medium text-[#F4F0E8] mb-1"
-                    >
-                      {siteContent.quote.fields.quantityLabel} <span className="text-[#2FA7A0]">*</span>
-                    </label>
-                    <p id="quote-quantity-hint" className="text-xs text-[#8C8A85] mb-2">
-                      Specify approximate cubes, metric tons, or bags needed.
-                    </p>
-                    <input
-                      ref={quantityRef}
-                      id="quote-quantity"
-                      name="quantity"
-                      type="text"
-                      required
-                      value={formData.quantity}
-                      onChange={(e) => updateField('quantity', e.target.value)}
-                      onBlur={() => handleBlur('quantity')}
-                      placeholder={siteContent.quote.fields.quantityPlaceholder}
-                      aria-invalid={errors.quantity ? 'true' : 'false'}
-                      aria-describedby={
-                        errors.quantity
-                          ? 'quote-quantity-hint quote-quantity-error'
-                          : 'quote-quantity-hint'
-                      }
-                      className={`w-full rounded-[4px] border bg-[#141312] px-4 py-3.5 text-base text-[#F4F0E8] placeholder:text-[#8C8A85]/70 focus:outline-none ${
-                        errors.quantity
-                          ? 'border-[#F29B7E] focus:border-[#F29B7E]'
-                          : 'border-[#2E2B27] focus:border-[#2FA7A0]'
-                      }`}
-                    />
-                    {errors.quantity && (
-                      <p
-                        id="quote-quantity-error"
-                        role="alert"
-                        className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#F29B7E]"
-                      >
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{errors.quantity}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="quote-location"
-                      className="block text-sm font-medium text-[#F4F0E8] mb-1"
-                    >
-                      {siteContent.quote.fields.locationLabel} <span className="text-[#2FA7A0]">*</span>
-                    </label>
-                    <p id="quote-location-hint" className="text-xs text-[#8C8A85] mb-2">
-                      Used to calculate transport distance from Nawagamuwa.
-                    </p>
-                    <input
-                      ref={locationRef}
-                      id="quote-location"
-                      name="location"
-                      type="text"
-                      required
-                      autoComplete="address-level2"
-                      value={formData.location}
-                      onChange={(e) => updateField('location', e.target.value)}
-                      onBlur={() => handleBlur('location')}
-                      placeholder={siteContent.quote.fields.locationPlaceholder}
-                      aria-invalid={errors.location ? 'true' : 'false'}
-                      aria-describedby={
-                        errors.location
-                          ? 'quote-location-hint quote-location-error'
-                          : 'quote-location-hint'
-                      }
-                      className={`w-full rounded-[4px] border bg-[#141312] px-4 py-3.5 text-base text-[#F4F0E8] placeholder:text-[#8C8A85]/70 focus:outline-none ${
-                        errors.location
-                          ? 'border-[#F29B7E] focus:border-[#F29B7E]'
-                          : 'border-[#2E2B27] focus:border-[#2FA7A0]'
-                      }`}
-                    />
-                    {errors.location && (
-                      <p
-                        id="quote-location-error"
-                        role="alert"
-                        className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#F29B7E]"
-                      >
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{errors.location}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 3: CONTACT & MESSAGE PREVIEW */}
-              {step === 3 && (
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="font-display-tight text-2xl sm:text-3xl font-bold uppercase text-[#F4F0E8]">
-                      3. Contact Details &amp; Message Preview
-                    </h3>
-                    <p className="text-sm text-[#8C8A85] mt-1">
-                      Review your formatted WhatsApp inquiry before sending.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label
-                        htmlFor="quote-name"
-                        className="block text-sm font-medium text-[#F4F0E8] mb-1"
-                      >
-                        {siteContent.quote.fields.nameLabel} <span className="text-[#2FA7A0]">*</span>
-                      </label>
-                      <p id="quote-name-hint" className="text-xs text-[#8C8A85] mb-2">
-                        Your personal name or contracting company.
-                      </p>
-                      <input
-                        ref={nameRef}
-                        id="quote-name"
-                        name="name"
-                        type="text"
-                        required
-                        autoComplete="name"
-                        value={formData.name}
-                        onChange={(e) => updateField('name', e.target.value)}
-                        onBlur={() => handleBlur('name')}
-                        placeholder={siteContent.quote.fields.namePlaceholder}
-                        aria-invalid={errors.name ? 'true' : 'false'}
-                        aria-describedby={
-                          errors.name ? 'quote-name-hint quote-name-error' : 'quote-name-hint'
-                        }
-                        className={`w-full rounded-[4px] border bg-[#141312] px-4 py-3.5 text-base text-[#F4F0E8] placeholder:text-[#8C8A85]/70 focus:outline-none ${
-                          errors.name
-                            ? 'border-[#F29B7E] focus:border-[#F29B7E]'
-                            : 'border-[#2E2B27] focus:border-[#2FA7A0]'
-                        }`}
-                      />
-                      {errors.name && (
-                        <p
-                          id="quote-name-error"
-                          role="alert"
-                          className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#F29B7E]"
-                        >
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{errors.name}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="quote-phone"
-                        className="block text-sm font-medium text-[#F4F0E8] mb-1"
-                      >
-                        {siteContent.quote.fields.phoneLabel} <span className="text-[#2FA7A0]">*</span>
-                      </label>
-                      <p id="quote-phone-hint" className="text-xs text-[#8C8A85] mb-2">
-                        Format: 07X XXX XXXX or +94 7X XXX XXXX.
-                      </p>
-                      <input
-                        ref={phoneRef}
-                        id="quote-phone"
-                        name="phone"
-                        type="tel"
-                        required
-                        autoComplete="tel"
-                        value={formData.phone}
-                        onChange={(e) => updateField('phone', e.target.value)}
-                        onBlur={() => handleBlur('phone')}
-                        placeholder={siteContent.quote.fields.phonePlaceholder}
-                        aria-invalid={errors.phone ? 'true' : 'false'}
-                        aria-describedby={
-                          errors.phone ? 'quote-phone-hint quote-phone-error' : 'quote-phone-hint'
-                        }
-                        className={`w-full rounded-[4px] border bg-[#141312] px-4 py-3.5 text-base text-[#F4F0E8] placeholder:text-[#8C8A85]/70 focus:outline-none ${
-                          errors.phone
-                            ? 'border-[#F29B7E] focus:border-[#F29B7E]'
-                            : 'border-[#2E2B27] focus:border-[#2FA7A0]'
-                        }`}
-                      />
-                      {errors.phone && (
-                        <p
-                          id="quote-phone-error"
-                          role="alert"
-                          className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#F29B7E]"
-                        >
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{errors.phone}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Live WhatsApp Message Preview */}
-                  <div className="rounded-[4px] border border-[#2FA7A0]/35 bg-[#141312] p-4 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#2E2B27]">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#2FA7A0]">
-                        WhatsApp Message Preview
-                      </span>
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono text-[11px] text-[#8C8A85]">
-                          To: 076 096 2574
                         </span>
-                        <button
-                          type="button"
-                          onClick={handleCopyPreview}
-                          className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#D9B98A] hover:text-[#F4F0E8] cursor-pointer"
-                        >
-                          <Copy className="w-3 h-3" aria-hidden="true" />
-                          <span>{copied ? 'Copied' : 'Copy'}</span>
-                        </button>
-                      </div>
-                    </div>
-                    <pre
-                      data-quote-preview
-                      className="whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed text-[#F4F0E8]/90"
-                    >
-                      {previewMessage}
-                    </pre>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="quote-quantity"
+                    className="block text-sm font-semibold text-white mb-1"
+                  >
+                    {siteContent.order.fields.quantityLabel} <span className="text-[#60A5FA]">*</span>
+                  </label>
+                  <p id="quote-quantity-hint" className="text-xs text-[#9CA3AF] mb-2">
+                    Cubes, metric tons, bags, or project scope.
+                  </p>
+                  <input
+                    id="quote-quantity"
+                    name="quantity"
+                    type="text"
+                    required
+                    value={formData.quantity}
+                    onChange={(e) => updateField('quantity', e.target.value)}
+                    placeholder={siteContent.order.fields.quantityPlaceholder}
+                    aria-describedby="quote-quantity-hint"
+                    data-error="quote-quantity-error"
+                    className="quote-input"
+                  />
+                  <div id="quote-quantity-error" className="field-error">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>Enter an estimated quantity or scope for your inquiry.</span>
                   </div>
                 </div>
-              )}
 
-              {/* Step Action Footer */}
-              <div className="mt-8 pt-6 border-t border-[#2E2B27] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                {step > 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
-                    className="inline-flex items-center justify-center gap-2 rounded-[4px] border border-[#2E2B27] bg-[#141312] px-5 py-3.5 text-sm font-semibold text-[#F4F0E8] hover:border-[#8C8A85] transition-colors cursor-pointer"
+                <div>
+                  <label
+                    htmlFor="quote-location"
+                    className="block text-sm font-semibold text-white mb-1"
                   >
-                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                    <span>Back</span>
-                  </button>
-                ) : (
-                  <span className="text-xs font-mono text-[#8C8A85]">
-                    Direct WhatsApp estimate · No sign-up required
-                  </span>
-                )}
+                    {siteContent.order.fields.locationLabel} <span className="text-[#60A5FA]">*</span>
+                  </label>
+                  <p id="quote-location-hint" className="text-xs text-[#9CA3AF] mb-2">
+                    Used to quote delivery from Nawagamuwa.
+                  </p>
+                  <input
+                    id="quote-location"
+                    name="location"
+                    type="text"
+                    required
+                    autoComplete="address-level2"
+                    value={formData.location}
+                    onChange={(e) => updateField('location', e.target.value)}
+                    placeholder={siteContent.order.fields.locationPlaceholder}
+                    aria-describedby="quote-location-hint"
+                    data-error="quote-location-error"
+                    className="quote-input"
+                  />
+                  <div id="quote-location-error" className="field-error">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>Enter your delivery town or project site location.</span>
+                  </div>
+                </div>
+              </div>
 
-                {step < 3 ? (
-                  <button
-                    type="button"
-                    data-quote-next
-                    onClick={handleNext}
-                    className="inline-flex items-center justify-center gap-2 rounded-[4px] bg-[#D9B98A] px-6 py-3.5 text-sm font-bold text-[#141312] hover:bg-[#e4c89d] transition-colors cursor-pointer"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="quote-name"
+                    className="block text-sm font-semibold text-white mb-1"
                   >
-                    <span>Continue</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    data-quote-submit
-                    className="inline-flex items-center justify-center gap-2.5 rounded-[4px] bg-[#2FA7A0] px-6 py-4 text-sm sm:text-base font-bold text-[#141312] hover:bg-[#38b8b0] transition-colors cursor-pointer"
+                    {siteContent.order.fields.nameLabel} <span className="text-[#60A5FA]">*</span>
+                  </label>
+                  <p id="quote-name-hint" className="text-xs text-[#9CA3AF] mb-2">
+                    Your name or company / organization.
+                  </p>
+                  <input
+                    id="quote-name"
+                    name="name"
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={formData.name}
+                    onChange={(e) => updateField('name', e.target.value)}
+                    placeholder={siteContent.order.fields.namePlaceholder}
+                    aria-describedby="quote-name-hint"
+                    data-error="quote-name-error"
+                    className="quote-input"
+                  />
+                  <div id="quote-name-error" className="field-error">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>Enter your name or company name.</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="quote-phone"
+                    className="block text-sm font-semibold text-white mb-1"
                   >
-                    <MessageCircle className="w-5 h-5" aria-hidden="true" />
-                    <span>{siteContent.quote.submitButton}</span>
-                  </button>
-                )}
+                    {siteContent.order.fields.phoneLabel} <span className="text-[#60A5FA]">*</span>
+                  </label>
+                  <p id="quote-phone-hint" className="text-xs text-[#9CA3AF] mb-2">
+                    Format: 07X XXX XXXX or +94 7X XXX XXXX.
+                  </p>
+                  <input
+                    id="quote-phone"
+                    name="phone"
+                    type="tel"
+                    required
+                    pattern={PHONE_PATTERN}
+                    autoComplete="tel"
+                    value={formData.phone}
+                    onChange={(e) => updateField('phone', e.target.value)}
+                    placeholder={siteContent.order.fields.phonePlaceholder}
+                    aria-describedby="quote-phone-hint"
+                    data-error="quote-phone-error"
+                    className="quote-input"
+                  />
+                  <div id="quote-phone-error" className="field-error">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>Enter a valid phone or WhatsApp number (at least 9 digits).</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3">
+                <button
+                  type="submit"
+                  data-quote-submit
+                  className="btn-tactile inline-flex items-center justify-center gap-2.5 rounded-[6px] bg-[#1D4ED8] px-6 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-[#1E40AF] cursor-pointer"
+                >
+                  <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>{siteContent.order.submitButton}</span>
+                </button>
+
+                <a
+                  href={siteContent.contact.phones[0].telHref}
+                  className="btn-tactile inline-flex items-center justify-center gap-2 rounded-[6px] border border-[#2A3444] px-5 py-3.5 text-sm font-semibold text-[#D4B483] hover:border-[#D4B483] hover:text-white tabular-nums"
+                >
+                  <Phone className="w-4 h-4" aria-hidden="true" />
+                  <span>Call {siteContent.contact.phones[0].display}</span>
+                </a>
               </div>
             </form>
           </div>
+
+          {/* Right: Live WhatsApp Preview + Instant Direct Lines */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="rounded-[10px] border border-[#1F2937] bg-[#121826] p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-[#1F2937]">
+                <h3 className="text-sm font-semibold text-[#D4B483]">
+                  Live Order Message Preview
+                </h3>
+                <button
+                  type="button"
+                  onClick={handleCopyPreview}
+                  className="btn-tactile inline-flex items-center gap-1.5 rounded-[4px] border border-[#2A3444] px-2.5 py-1 text-xs font-medium text-[#F4F6FA] hover:border-[#60A5FA] cursor-pointer"
+                >
+                  {copied ? (
+                    <Check className="check-pop w-3.5 h-3.5 text-[#60A5FA]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <pre
+                data-quote-preview
+                className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-[#E5E7EB]"
+              >
+                {previewMessage}
+              </pre>
+              {copyStatus && (
+                <p role="status" className="mt-3 text-xs text-[#60A5FA]">
+                  {copyStatus}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-[10px] border border-[#1F2937] bg-[#121826] p-5 sm:p-6 space-y-3">
+              <h3 className="text-sm font-semibold text-white">
+                Need urgent dispatch or tender paperwork?
+              </h3>
+              <p className="text-sm text-[#9CA3AF] leading-relaxed">
+                Speak directly with our Nawagamuwa yard team, open daily 7:30 AM – 5:00 PM.
+              </p>
+              <div className="pt-1 flex flex-col gap-2 text-sm tabular-nums">
+                {siteContent.contact.phones.slice(0, 2).map((phone) => (
+                  <a
+                    key={phone.e164}
+                    href={phone.telHref}
+                    className="inline-flex items-center justify-between gap-2 text-[#E5E7EB] hover:text-[#60A5FA] transition-colors py-1 border-b border-[#1F2937] last:border-b-0"
+                  >
+                    <span className="font-semibold">{phone.display}</span>
+                    <span className="text-xs text-[#9CA3AF]">{phone.label}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
+
+      <div ref={announcerRef} aria-live="polite" className="visually-hidden" />
     </section>
   );
 };

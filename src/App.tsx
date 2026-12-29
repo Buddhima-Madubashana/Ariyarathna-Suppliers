@@ -4,15 +4,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { type QuoteCategory } from './data/siteContent';
 import { useMediaPreferences } from './hooks/useMediaPreferences';
 import { useFrameSequence } from './hooks/useFrameSequence';
-import { useLenisScroll } from './hooks/useLenisScroll';
-import { Preloader } from './components/Preloader';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
-import { MaterialTransition } from './components/MaterialTransition';
-import { AboutTrust } from './components/AboutTrust';
+import { CredentialsMarquee } from './components/CredentialsMarquee';
+import { WhyChooseUs } from './components/WhyChooseUs';
+import { TrackRecord } from './components/TrackRecord';
+import { OfferingsSection } from './components/OfferingsSection';
 import { FilterMediaShowcase } from './components/FilterMediaShowcase';
-import { ProductsShowcase } from './components/ProductsShowcase';
-import { DecorativeStonesSection } from './components/DecorativeStonesSection';
+import { OtherServicesSection } from './components/OtherServicesSection';
 import { QuoteBuilder } from './components/QuoteBuilder';
 import { VisitYard } from './components/VisitYard';
 import { Footer } from './components/Footer';
@@ -22,10 +21,7 @@ export function App() {
   const [selectedCategory, setSelectedCategory] = useState<QuoteCategory>('Filter Media');
 
   const { isMobile, disablePinnedMotion } = useMediaPreferences();
-  const lenisRef = useLenisScroll(disablePinnedMotion);
 
-  // Keep ScrollTrigger geometry synchronized after initial mount and fonts settle.
-  // Do NOT depend on preloaderDone (Preloader is position:fixed and does not affect layout).
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
     let cancelled = false;
@@ -51,8 +47,6 @@ export function App() {
 
   const {
     totalFrames,
-    firstFrameReady,
-    initialProgress,
     setFocus,
     getDecodedFrame,
     getNearestDecodedFrame,
@@ -66,40 +60,29 @@ export function App() {
 
   const scrollToY = useCallback(
     (y: number) => {
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(y, { duration: 0.9 });
-      } else {
-        window.scrollTo({ top: y, behavior: disablePinnedMotion ? 'auto' : 'smooth' });
-      }
+      window.scrollTo({ top: y, behavior: disablePinnedMotion ? 'auto' : 'smooth' });
     },
-    [disablePinnedMotion, lenisRef]
+    [disablePinnedMotion]
   );
 
-  const handleJumpToQuote = useCallback(
+  const handleJumpToOrder = useCallback(
     (category: QuoteCategory) => {
       setSelectedCategory(category);
-      const quoteEl = document.getElementById('quote');
-      if (!quoteEl) return;
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(quoteEl, { offset: -72, duration: 1.05 });
-      } else {
-        quoteEl.scrollIntoView({ behavior: disablePinnedMotion ? 'auto' : 'smooth', block: 'start' });
-      }
+      const orderEl = document.getElementById('order');
+      if (!orderEl) return;
+      orderEl.scrollIntoView({
+        behavior: disablePinnedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
     },
-    [disablePinnedMotion, lenisRef]
+    [disablePinnedMotion]
   );
 
   return (
-    <div className="min-h-screen bg-[#141312] text-[#F4F0E8]">
+    <div className="min-h-screen bg-[#0B0F17] text-[#F4F6FA]">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-
-      <Preloader
-        progress={initialProgress}
-        ready={firstFrameReady && initialProgress >= 60}
-        disabled={disablePinnedMotion}
-      />
 
       <Navbar />
 
@@ -116,52 +99,30 @@ export function App() {
           subscribeFrameReady={subscribeFrameReady}
         />
 
-        <MaterialTransition
-          variant="sand-dissolve"
-          from="dark"
-          to="light"
+        <CredentialsMarquee />
+
+        <WhyChooseUs reducedMotion={disablePinnedMotion} />
+
+        <TrackRecord
+          onOrderClick={() => handleJumpToOrder('Filter Media')}
           reducedMotion={disablePinnedMotion}
         />
 
-        <AboutTrust reducedMotion={disablePinnedMotion} />
+        <OfferingsSection onOrderCategory={handleJumpToOrder} />
 
         <FilterMediaShowcase
-          onQuoteFilterMedia={handleJumpToQuote}
+          onQuoteFilterMedia={handleJumpToOrder}
           reducedMotion={disablePinnedMotion}
         />
 
-        <MaterialTransition
-          variant="water-wipe"
-          from="dark"
-          to="light"
-          reducedMotion={disablePinnedMotion}
-        />
-
-        <ProductsShowcase
-          onQuoteProduct={handleJumpToQuote}
-          onScrollToY={scrollToY}
-          reducedMotion={disablePinnedMotion}
-        />
-
-        <DecorativeStonesSection
-          onQuoteStones={handleJumpToQuote}
-          reducedMotion={disablePinnedMotion}
-        />
-
-        <MaterialTransition
-          variant="quarry-cut"
-          from="light"
-          to="dark"
-          reducedMotion={disablePinnedMotion}
-        />
+        <OtherServicesSection onSelectService={handleJumpToOrder} />
 
         <QuoteBuilder
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
-          reducedMotion={disablePinnedMotion}
         />
 
-        <VisitYard reducedMotion={disablePinnedMotion} />
+        <VisitYard />
       </main>
 
       <Footer />

@@ -10,7 +10,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           gsap: ['gsap'],
-          lenis: ['lenis'],
         },
       },
     },
